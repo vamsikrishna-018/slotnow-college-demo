@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% block title %}Booking Studio — SlotNow{% endblock %}
+{% block content %}
+
+<section class="py-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="pm-kicker" style="margin:0 0 6px">Reserve your slot</div>
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div>
+      <h1 class="font-display text-3xl sm:text-4xl tracking-tight">
+        <span class="font-bold text-slate-950">Book</span>
+        <span class="font-light text-slate-400">your slot.</span>
+      </h1>
+      <p class="text-xs font-light text-slate-500 mt-1">
+        Scheduled slot or express walk-in token.
+      </p>
+    </div>
+
+    {% if not current_user %}
+    <div class="px-4 py-2 rounded-full bg-violet-50 border border-violet-200 text-violet-800 text-xs font-light flex items-center gap-2">
+      <i data-lucide="info" class="w-3.5 h-3.5 shrink-0" style="color:var(--sn-primary,#6C47FF);"></i>
+      <span><strong class="font-semibold">Preview freely.</strong> Sign in on confirm.</span>
+    </div>
+    {% endif %}
+  </div>
+
+  <form id="booking-studio-form" method="POST" action="{{ url_for('booking') }}" class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" id="booking-mode-input" name="booking_mode" value="{{ selected_mode }}" />
+    <input type="hidden" id="selected-appointment-time" name="appointment_time" value="{{ selected_slot }}" />
+
+    <!-- Left 8 Columns -->
+    <div class="lg:col-span-8 space-y-6">
+
+      <!-- Mode Switcher -->
+      <div class="surface-panel p-2 grid grid-cols-2 gap-2">
+        <button type="button" data-booking-mode="scheduled"
+          class="sn-mode-btn py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition
+          {% if selected_mode == 'scheduled' %}is-active{% endif %}">
+          <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+          <span>Scheduled Time Slot</span>
+        </button>
+        <button type="button" data-booking-mode="walkin"
+          class="sn-mode-btn py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition
+          {% if selected_mode == 'walkin' %}is-active{% endif %}">
+          <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+          <span>Express Walk-In Token</span>
+        </button>
+      </div>
+
+      <!-- Step 1: Center, Service & Date -->
+      <div class="surface-panel p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="font-mono-num text-xs font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">01 / Select Hub, Package &amp; Date</span>
+          <span id="booking-hours-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-mono-num">
+            {% if slot_data.operating_hours %}
+              {% if slot_data.operating_hours.is_closed %}Closed on selected day{% else %}Hours: {{ slot_data.operating_hours.open_time }} – {{ slot_data.operating_hours.close_time }}{% endif %}
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1.5">Service Center *</label>
+            <select id="booking-center-select" name="center_id" required class="sms-input px-3.5 py-2.5 text-xs font-medium">
+              {% for c in centers %}
+                <option value="{{ c.id }}" {% if c.id == selected_center_id %}selected{% endif %}>
+                  {{ c.name }} ({{ c.area }}{% if c.city %}, {{ c.city }}{% endif %})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1.5">Service Package *</label>
+            <select id="booking-service-select" name="service_id" required class="sms-input px-3.5 py-2.5 text-xs font-medium">
+              {% if active_center %}
+                {% for s in active_center.services %}
+                  <option value="{{ s.id }}" {% if s.id == selected_service_id %}selected{% endif %}>
+                    {{ s.name }} ({{ s.avg_duration_mins }}m • ₹{{ "%.0f"|format(s.price) }})
+                  </option>
+                {% endfor %}
+              {% endif %}
+            </select>
+          </div>
+
+          <div id="booking-date-field-wrap" class="{% if selected_mode == 'walkin' %}opacity-50 pointer-events-none{% endif %}">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-bold">Date *</label>
+              <div class="flex gap-1">
+                <button type="button" data-quick-date="{{ today_date }}" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800 hover:bg-violet-600 hover:text-white transition">Today</button>
+                <button type="button" data-quick-date="{{ tomorrow_date }}" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800 hover:bg-violet-600 hover:text-white transition">Tomorrow</button>
+              </div>
+            </div>
+            <input id="booking-date-input" type="date" name="appointment_date" value="{{ selected_date }}" min="{{ today_date }}" required class="sms-input px-3.5 py-2 text-xs font-medium" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2A: Scheduled Slots Matrix -->
+      <div id="booking-scheduled-panel" class="surface-panel p-6 space-y-5 {% if selected_mode == 'walkin' %}hidden{% endif %}">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="font-mono-num text-xs font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">02 / Pick an Open Slot</span>
+            <h2 class="font-display text-lg font-extrabold mt-0.5">Live Slot Capacity &amp; Wait Matrix</h2>
+          </div>
+          <span id="booking-staff-capacity-label" class="text-[11px] text-slate-500 font-medium">
+            Concurrent Staff/Bays: <strong class="font-mono-num">{{ slot_data.available_staff_capacity_per_slot }}</strong>
+          </span>
+        </div>
+
+        <!-- Top Smart Recommendations -->
+        <div class="p-4 rounded-2xl border border-violet-200/80" style="background:var(--sn-primary-soft,#F1EDFF);">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div class="text-xs font-bold flex items-center gap-1.5" style="color:var(--sn-primary,#6C47FF);">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Smart Recommended Least-Crowded Slots</span>
+            </div>
+            {% if auto_advanced_tomorrow %}
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white border border-violet-200 text-slate-700 font-mono-num">
+              Showing Tomorrow ({{ selected_date }}) · Today's slots completed
+            </span>
+            {% endif %}
+          </div>
+          <div id="booking-recommended-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {% for rec in slot_data.recommended_slots %}
+            <button type="button"
+              onclick="selectBookingTimeSlot('{{ rec.time }}', '{{ rec.expected_wait_mins }}', '{{ rec.estimated_start_time }}', '{{ rec.estimated_completion_time }}')"
+              class="p-3 rounded-xl border border-violet-200 bg-white text-left hover:border-violet-500 transition">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-extrabold font-mono-num text-slate-950">{{ rec.time }}</span>
+                <span class="text-[10px] font-bold font-mono-num" style="color:var(--sn-primary,#6C47FF);">~{{ rec.expected_wait_mins }}m</span>
+              </div>
+              <div class="text-[10px] text-slate-500 mt-1">{{ rec.crowd_level }} • {{ rec.remaining_capacity }}/{{ rec.max_capacity }} free</div>
+            </button>
+            {% else %}
+            <div class="col-span-full flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>No open slots left on this date.</span>
+              <a href="{{ url_for('booking', center_id=selected_center_id, service_id=selected_service_id, date=tomorrow_date) }}" class="px-3 py-1 rounded-full bg-white border border-violet-200 font-bold" style="color:var(--sn-primary,#6C47FF);">Switch to Tomorrow →</a>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Full Slot Matrix -->
+        <div id="booking-all-slots-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+          {% if slot_data.is_closed %}
+            <div class="col-span-full p-6 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-center text-xs font-semibold text-rose-600">
+              {{ slot_data.closed_reason or 'Center closed on selected date. Please pick another day.' }}
+            </div>
+          {% else %}
+            {% for slot in slot_data.all_slots %}
+              {% if slot.is_available %}
+              <button type="button"
+                data-slot-btn="{{ slot.time }}"
+                onclick="selectBookingTimeSlot('{{ slot.time }}', '{{ slot.expected_wait_mins }}', '{{ slot.estimated_start_time }}', '{{ slot.estimated_completion_time }}')"
+                class="p-2.5 rounded-xl border text-center transition
+                  {% if selected_slot == slot.time %}
+                    ring-2 ring-blue-600 bg-blue-600 text-white border-blue-600 shadow-sm
+                  {% else %}
+                    border-slate-200 bg-slate-50 text-slate-900 hover:border-violet-400
+                  {% endif %}">
+                <div class="text-xs font-extrabold font-mono-num">{{ slot.time }}</div>
+                <div class="text-[10px] opacity-85 font-mono-num">~{{ slot.expected_wait_mins }}m{% if slot.is_peak %} · Peak{% endif %}</div>
+                <div class="text-[9px] mt-0.5 font-semibold {% if selected_slot == slot.time %}text-sky-200{% elif slot.is_recommended %}text-blue-600{% else %}text-slate-400{% endif %}">
+                  {% if slot.is_recommended %}★ Best • {% endif %}{{ slot.remaining_capacity }}/{{ slot.max_capacity }} free
+                </div>
+              </button>
+              {% else %}
+              <button type="button" disabled
+                class="p-2.5 rounded-xl border border-slate-200/70 bg-slate-100/70 opacity-45 cursor-not-allowed text-center">
+                <div class="text-xs font-bold line-through font-mono-num">{{ slot.time }}</div>
+                <div class="text-[10px] {% if slot.is_past %}text-neutral-500{% else %}text-rose-500{% endif %} font-semibold">
+                  {{ 'Elapsed' if slot.is_past else 'Full' }}
+                </div>
+              </button>
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Step 2B: Express Walk-In Panel -->
+      <div id="booking-walkin-panel" class="surface-panel p-6 space-y-4 {% if selected_mode != 'walkin' %}hidden{% endif %}">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">
+            <i data-lucide="zap" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="font-display text-lg">
+              <strong class="font-semibold">Walk-In</strong> <span class="font-light text-slate-400">Queue Token.</span>
+            </h2>
+            <p class="text-xs font-light text-slate-500 mt-0.5">Join today's live queue remotely.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
+          <div>
+            <div class="text-[10px] text-slate-500 uppercase">Current Queue</div>
+            <div id="walkin-queue-len" class="text-lg font-extrabold font-mono-num">{{ wait_preview.current_queue_length if wait_preview else 0 }} waiting</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-500 uppercase">Serving Token</div>
+            <div id="walkin-serving-token" class="text-lg font-extrabold font-mono-num">{{ wait_preview.current_token_number if wait_preview else 'A-101' }}</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-500 uppercase">Est. Walk-In Wait</div>
+            <div id="walkin-est-wait" class="text-lg font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">~{{ wait_preview.walkin_wait_mins if wait_preview else 15 }}m</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Customer Info -->
+      <div class="surface-panel p-6 space-y-4">
+        <span class="font-mono-num text-xs font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">03 / Customer &amp; Context Details</span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">Full Name *</label>
+            <input type="text" name="customer_name" required value="{{ user_info.full_name if user_info else '' }}" placeholder="Aarav Sharma" class="sms-input px-3.5 py-2.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Email Address *</label>
+            <input type="email" name="customer_email" required value="{{ user_info.email if user_info else '' }}" placeholder="aarav@example.com" class="sms-input px-3.5 py-2.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Phone Number *</label>
+            <input type="tel" name="customer_phone" required value="{{ user_info.phone if user_info else '' }}" placeholder="+91 98450 11223" class="sms-input px-3.5 py-2.5 text-xs" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label id="adaptive-context-label" class="block text-xs font-bold mb-1">Consultation / Service Context</label>
+            <input id="adaptive-context-input" type="text" name="device_or_vehicle_info" placeholder="e.g. Patient / Vehicle / Subject / Home Appliance" class="sms-input px-3.5 py-2.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Special Notes</label>
+            <input type="text" name="notes" placeholder="Any symptom, repair note, or preference..." class="sms-input px-3.5 py-2.5 text-xs" />
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200/80 space-y-3">
+          <label class="block text-xs font-bold">Payment Mode</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-start gap-2.5 cursor-pointer hover:border-violet-400 transition">
+              <input type="radio" name="payment_mode" value="pay_at_shop" checked class="mt-0.5" onchange="document.getElementById('demo-online-confirm-wrap').classList.add('hidden')" />
+              <div>
+                <div class="font-bold text-slate-900">Pay at Shop <span class="pm-badge green" style="margin:0 0 0 6px">Recommended</span></div>
+                <div class="text-[11px] text-slate-500">Pay cash or UPI directly at the counter when serviced.</div>
+              </div>
+            </label>
+            <label class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-start gap-2.5 cursor-pointer hover:border-violet-400 transition">
+              <input type="radio" name="payment_mode" value="online_prepaid" class="mt-0.5" onchange="document.getElementById('demo-online-confirm-wrap').classList.remove('hidden')" />
+              <div>
+                <div class="font-bold text-slate-900">Online Prepaid (Demo)</div>
+                <div class="text-[11px] text-slate-500">Demonstration only — no real online payment yet. Real online payment arrives after payment-gateway setup.</div>
+              </div>
+            </label>
+          </div>
+          <div id="demo-online-confirm-wrap" class="hidden p-3.5 rounded-2xl bg-violet-50 border border-violet-200 text-xs">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="online-payment-confirm-checkbox" name="online_payment_confirmed" value="1" class="mt-0.5" />
+              <span class="text-slate-700">
+                <strong>Confirm Demonstration Payment:</strong> Record this booking as prepaid in the local demonstration ledger (no real bank or UPI transfer occurs).
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right 4 Columns: Cohesive Light Digital Ticket Preview -->
+    <div class="lg:col-span-4 sn-ticket-light p-6 sticky top-24 space-y-5">
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-widest text-violet-600" style="color:var(--sn-primary,#6C47FF);">Digital Ticket Preview</span>
+        <h3 id="booking-summary-center" class="font-display text-xl font-extrabold text-slate-950 mt-1">{{ active_center.name if active_center else 'Service Provider' }}</h3>
+        <p id="booking-summary-address" class="text-xs text-slate-500 mt-0.5">{{ active_center.address if active_center else '' }}{% if active_center and active_center.city %} · {{ active_center.city }}{% if active_center.state %}, {{ active_center.state }}{% endif %}{% endif %}</p>
+        {% if active_center and active_center.google_links is defined %}
+        <a id="booking-summary-gmaps-link" href="{{ active_center.google_links.directions_url }}" target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 text-[11px] font-semibold mt-2 hover:underline" style="color:var(--sn-primary,#6C47FF);">
+          <i data-lucide="map-pin" class="w-3 h-3"></i>
+          <span>Google Maps Directions ↗</span>
+        </a>
+        {% endif %}
+      </div>
+
+      {% if wait_preview %}
+      <div class="sn-ticket-slot-box p-4 space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold opacity-90">
+          <span id="booking-summary-slot-label">{{ 'Queue Mode' if selected_mode == 'walkin' else 'Selected Slot' }}</span>
+          <strong id="booking-summary-slot" class="font-mono-num">{{ 'Express Walk-In' if selected_mode == 'walkin' else (selected_slot or 'None Open') }}</strong>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold opacity-90">Estimated Wait</span>
+          <span id="booking-summary-wait" class="text-2xl font-extrabold font-mono-num">~{{ wait_preview.estimated_wait_mins }} mins</span>
+        </div>
+        <div class="flex items-center justify-between text-xs font-bold opacity-90">
+          <span>Est. Window</span>
+          <strong id="booking-summary-start" class="font-mono-num">{{ wait_preview.estimated_start_time }} – {{ wait_preview.estimated_completion_time }}</strong>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 text-xs border-t border-slate-200 pt-4 text-slate-600">
+        <div class="flex justify-between">
+          <span class="text-slate-500">Package Fee</span>
+          <strong id="booking-summary-price" class="font-mono-num text-slate-950">
+            {% set sel_svc = active_center.services|selectattr('id', 'equalto', selected_service_id)|first if active_center else none %}
+            ₹{{ "%.0f"|format(sel_svc.price) if sel_svc else '0' }}
+          </strong>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">Current Walk-In Queue</span>
+          <strong id="booking-summary-queue" class="font-mono-num text-slate-950">{{ wait_preview.current_queue_length }} waiting</strong>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">Avg Duration</span>
+          <strong id="booking-summary-duration" class="font-mono-num text-slate-950">{{ wait_preview.avg_duration_mins }} mins</strong>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-500">Staff Online</span>
+          <strong id="booking-summary-staff" class="font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ wait_preview.available_staff }} / {{ wait_preview.total_staff }}</strong>
+        </div>
+      </div>
+      {% endif %}
+
+      <p class="text-[11px] font-light text-slate-500">
+        Instant Google Calendar pass after booking.
+      </p>
+
+      <button id="booking-submit-btn" type="submit" class="w-full btn-accent py-3.5 text-sm">
+        {% if selected_mode == 'walkin' %}Claim Token{% else %}Confirm Slot{% endif %}
+      </button>
+    </div>
+  </form>
+</section>
+
+<script>
+  window.BOOKING_CENTERS_CATALOG = {{ centers | tojson }};
+  window.TODAY_DATE_STR = "{{ today_date }}";
+</script>
+
+{% endblock %}

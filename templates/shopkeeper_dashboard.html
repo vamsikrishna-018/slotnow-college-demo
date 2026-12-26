@@ -1,0 +1,544 @@
+{% extends "base.html" %}
+{% block title %}Shopkeeper Dashboard — SlotNow{% endblock %}
+{% block content %}
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  {% if not active_center %}
+  <div class="surface-panel p-10 text-center space-y-3">
+    <h1 class="font-display text-2xl font-bold text-slate-950">No Business Assigned Yet</h1>
+    <p class="text-sm text-slate-500">Ask an administrator to assign your shopkeeper account to a registered provider in the Admin Dashboard.</p>
+    <a href="{{ url_for('profile') }}" class="btn-accent px-5 py-2.5 text-xs inline-block">View Account Profile</a>
+  </div>
+  {% else %}
+
+  <!-- Clean Concise Shopkeeper Dashboard Header + 4 Numeric Flashcards -->
+  <div class="surface-panel p-6 sm:p-7 space-y-5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-widest inline-flex items-center gap-1.5" style="color:var(--sn-primary,#6C47FF);">
+            <span class="live-dot"></span>
+            Shopkeeper Dashboard
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">{{ active_center.category_name }}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono-num" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">Fee {{ summary.commission_rule_label }} · {{ summary.settlement_cycle|capitalize }}</span>
+        </div>
+        <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
+          {{ active_center.name }}
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        {% if owned_centers|length > 1 %}
+        <form method="GET" action="{{ url_for('shopkeeper_dashboard') }}">
+          <select name="provider_id" onchange="this.form.submit()" class="sms-input px-3 py-2 text-xs font-medium">
+            {% for oc in owned_centers %}
+              <option value="{{ oc.id }}" {% if oc.id == active_center.id %}selected{% endif %}>{{ oc.name }} ({{ oc.city }})</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('shopkeeper_earnings', provider_id=active_center.id) }}" class="btn-secondary px-4 py-2 text-xs">Earnings</a>
+        <a href="{{ url_for('shopkeeper_settlements', provider_id=active_center.id) }}" class="btn-accent px-4 py-2 text-xs">Settlements →</a>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <i data-lucide="list-ordered" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+            Queue
+          </span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num bg-white border border-slate-200 text-slate-600">{{ metrics.todays_appointments }} today</span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);" data-count-up="{{ metrics.active_queue }}">{{ metrics.active_queue }}</div>
+      </div>
+
+      <div class="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+            Completed
+          </span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num bg-rose-50 text-rose-600">{{ metrics.cancelled_appointments }} missed</span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num text-slate-950" data-count-up="{{ metrics.completed_services }}">{{ metrics.completed_services }}</div>
+      </div>
+
+      <div class="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <i data-lucide="chart-no-axes-combined" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+            Net Earnings
+          </span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num bg-white border border-slate-200 text-slate-600">Gross {{ summary.gross_paise|inr }}</span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ summary.net_paise|inr }}</div>
+      </div>
+
+      <div class="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <i data-lucide="landmark" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+            Ready Payout
+          </span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num bg-amber-50 text-amber-700">Due {{ summary.outstanding_dues_paise|inr }}</span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num text-slate-950">{{ summary.pending_online_payout_paise|inr }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Token Verification & QR Check-In Desk -->
+  {% set active_queue_tokens = appointments | selectattr("status", "in", ["In Progress", "Checked In", "Confirmed", "Pending"]) | list %}
+  {% set serving_match = (active_queue_tokens | selectattr("token_number", "equalto", active_center.wait_metrics.current_token_number) | list) %}
+  {% set current_serving = serving_match[0] if serving_match else (active_queue_tokens[0] if active_queue_tokens else none) %}
+
+  {% include "_qr_scanner.html" %}
+
+  <!-- Vendor Quick Operations Pair -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="surface-panel p-6 flex flex-col justify-between gap-4">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Manage appointment slots</h2>
+        <p class="text-xs text-slate-500 mt-1">Working hours · Capacity · Peak time · Holidays</p>
+      </div>
+      <a href="/shopkeeper/slots?provider_id={{ active_center.id }}" class="btn-accent w-full py-2.5 text-xs text-center">Configure slots</a>
+    </div>
+
+    <div class="surface-panel p-6 flex flex-col justify-between gap-4">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Settlement management</h2>
+        <p class="text-xs text-slate-500 mt-1">Gross {{ summary.gross_paise|inr }} · Commission {{ summary.commission_paise|inr }} · Payouts</p>
+      </div>
+      <a href="{{ url_for('shopkeeper_settlements', provider_id=active_center.id) }}" class="btn-secondary w-full py-2.5 text-xs text-center font-bold" style="color:var(--sn-primary,#6C47FF);background:var(--sn-primary-soft,#F1EDFF);">Request payout</a>
+    </div>
+  </div>
+
+  <!-- Live Queue Desk & Active Token Board -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-5 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">Live Queue Control</span>
+          <h2 class="font-display text-lg font-bold text-slate-950">Now Serving Desk</h2>
+        </div>
+        <span class="status-badge {% if active_center.wait_metrics.queue_status == 'Low' %}status-low{% elif active_center.wait_metrics.queue_status == 'Normal' %}status-normal{% elif active_center.wait_metrics.queue_status == 'Busy' %}status-busy{% else %}status-peak{% endif %}">
+          ~{{ active_center.wait_metrics.estimated_wait_mins }}m · {{ active_center.wait_metrics.queue_status }}
+        </span>
+      </div>
+
+      {% if current_serving %}
+      <div class="p-4 rounded-2xl border border-violet-200/80 bg-violet-50/50 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="p-1 rounded-lg bg-white border border-slate-200 shrink-0">{{ (current_serving|token_qr(54))|safe }}</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono-num text-base font-extrabold text-slate-950">{{ current_serving.token_number }}</span>
+                <span class="status-badge status-normal">{{ current_serving.status }}</span>
+              </div>
+              <div class="font-bold text-xs text-slate-900 truncate">{{ current_serving.customer_name }}</div>
+              <div class="text-[11px] text-slate-500 font-mono-num truncate">{{ current_serving.customer_phone }} · {{ current_serving.service_name }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="appointment_id" value="{{ current_serving.id }}" />
+            <input type="hidden" name="status" value="Completed" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl text-xs font-bold text-white transition" style="background:var(--sn-primary,#6C47FF);">Complete Token</button>
+          </form>
+          <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="appointment_id" value="{{ current_serving.id }}" />
+            <input type="hidden" name="status" value="Cancelled" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 transition">Cancel Token</button>
+          </form>
+          <button type="button" data-verify-token-btn="{{ current_serving.booking_ref }}" class="ml-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-violet-300">Verify Match</button>
+        </div>
+      </div>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('shopkeeper_advance_queue') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="center_id" value="{{ active_center.id }}" />
+        <button type="submit" class="w-full btn-accent py-2.5 text-xs inline-flex items-center justify-center gap-1.5">
+          <i data-lucide="skip-forward" class="w-4 h-4"></i>
+          <span>Next Token ({{ active_center.wait_metrics.current_token_number }})</span>
+        </button>
+      </form>
+
+      <form method="POST" action="{{ url_for('shopkeeper_update_queue') }}" class="grid grid-cols-3 gap-2.5 pt-3 border-t border-slate-200/80 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="center_id" value="{{ active_center.id }}" />
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 mb-1">Waiting</label>
+          <input type="number" name="current_queue_length" min="0" max="100" value="{{ active_center.wait_metrics.current_queue_length }}" class="sms-input px-2.5 py-1.5 text-xs font-mono-num" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 mb-1">Serving</label>
+          <input type="number" name="ongoing_services" min="0" max="50" value="{{ active_center.wait_metrics.ongoing_services }}" class="sms-input px-2.5 py-1.5 text-xs font-mono-num" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 mb-1">Token #</label>
+          <input type="text" name="current_token_number" value="{{ active_center.wait_metrics.current_token_number }}" class="sms-input px-2.5 py-1.5 text-xs font-mono-num" />
+        </div>
+        <button type="submit" class="col-span-3 btn-secondary py-2 text-xs">Save Queue</button>
+      </form>
+    </div>
+
+    <div class="lg:col-span-7 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">Live Queue</span>
+          <h2 class="font-display text-lg font-bold text-slate-950">Pending &amp; Active Tokens ({{ active_queue_tokens|length }})</h2>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold font-mono-num bg-amber-50 text-amber-700">Dues {{ summary.outstanding_dues_paise|inr }}</span>
+      </div>
+
+      {% if active_queue_tokens %}
+      <div class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+        {% for act in active_queue_tokens %}
+        <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="p-1 rounded-lg bg-white border border-slate-200 shrink-0" title="{{ act.qr_payload or act.booking_ref }}">
+              {{ (act|token_qr(52))|safe }}
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 font-semibold text-slate-950">
+                <span class="font-mono-num font-extrabold" style="color:var(--sn-primary,#6C47FF);">{{ act.token_number }}</span>
+                <span>· {{ act.customer_name }}</span>
+                <span class="status-badge {% if act.status == 'In Progress' %}status-normal{% else %}status-busy{% endif %}">{{ act.status }}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 truncate font-mono-num">{{ act.service_name }} · {{ act.appointment_date[5:] }} {{ act.appointment_time }}</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            {% if act.status in ('Pending', 'Confirmed') %}
+            <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="appointment_id" value="{{ act.id }}" />
+              <input type="hidden" name="status" value="Checked In" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-800 hover:border-violet-300">Check In</button>
+            </form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="appointment_id" value="{{ act.id }}" />
+              <input type="hidden" name="status" value="Completed" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white" style="background:var(--sn-primary,#6C47FF);">Complete</button>
+            </form>
+            <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="appointment_id" value="{{ act.id }}" />
+              <input type="hidden" name="status" value="Cancelled" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">Cancel</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-8 rounded-2xl bg-slate-50 border border-slate-200/70 text-center font-semibold text-xs text-slate-500">0 active tokens queued</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Appointments Management Table -->
+  <div class="surface-panel p-6 space-y-4">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <h2 class="font-display text-xl font-bold text-slate-950">Passes ({{ appointments|length }})</h2>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono-num bg-slate-100 text-slate-600">QR Enabled</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex p-1 rounded-full bg-slate-100 border border-slate-200 text-xs">
+          {% for fk, flabel in [('all','All'),('active','Active'),('completed','Completed'),('cancelled','Cancelled')] %}
+          <button type="button" data-sk-apt-filter="{{ fk }}" class="px-3 py-1 rounded-full font-semibold transition {% if fk == 'all' %}bg-blue-600 text-white shadow-xs{% else %}text-slate-600{% endif %}">{{ flabel }}</button>
+          {% endfor %}
+        </div>
+        <input id="sk-apt-search" type="text" placeholder="Token, name..." class="sms-input px-3.5 py-1.5 text-xs w-44 font-mono-num" />
+        <button id="sk-walkin-toggle-btn" type="button" class="btn-accent px-3.5 py-1.5 text-xs">+ Walk-In</button>
+      </div>
+    </div>
+
+    <!-- Counter Walk-In Generator Drawer -->
+    <div id="sk-walkin-drawer" class="hidden p-4 rounded-2xl border border-violet-200 bg-violet-50/40 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="text-xs font-bold text-slate-950">Issue Instant Counter Walk-In Token (with QR)</div>
+        <button type="button" id="sk-walkin-close-btn" class="text-xs text-slate-500 hover:text-slate-900">Close ✕</button>
+      </div>
+      <form method="POST" action="{{ url_for('shopkeeper_create_walkin') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="center_id" value="{{ active_center.id }}" />
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Customer Name *</label>
+          <input type="text" name="customer_name" required placeholder="Walk-in guest name" class="sms-input px-3 py-2 text-xs bg-white" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Phone Number *</label>
+          <input type="tel" name="customer_phone" required placeholder="+91 98110 00000" class="sms-input px-3 py-2 text-xs bg-white font-mono-num" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Service *</label>
+          <select name="service_id" required class="sms-input px-3 py-2 text-xs bg-white">
+            {% for svc in services_list %}
+              {% if svc.is_active == 1 %}
+              <option value="{{ svc.id }}">{{ svc.name }} (₹{{ '%.0f'|format(svc.price) }})</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" name="mark_paid" value="1" />
+          <span>Cash Collected Now</span>
+        </label>
+        <button type="submit" class="btn-accent py-2.5 px-4 text-xs w-full">Generate QR Token →</button>
+      </form>
+    </div>
+
+    {% if appointments %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+            <th class="py-2.5 px-3">QR &amp; Token</th>
+            <th class="py-2.5 px-3">Customer</th>
+            <th class="py-2.5 px-3">Service</th>
+            <th class="py-2.5 px-3">Payment</th>
+            <th class="py-2.5 px-3">Your Share</th>
+            <th class="py-2.5 px-3">Status</th>
+            <th class="py-2.5 px-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200/70">
+          {% for a in appointments %}
+          <tr data-sk-apt-row data-sk-status-group="{{ 'completed' if a.status == 'Completed' else ('cancelled' if a.status in ('Cancelled', 'No Show') else 'active') }}" data-sk-search="{{ a.token_number }} {{ a.booking_ref }} {{ a.customer_name }} {{ a.customer_phone }} {{ a.service_name }}">
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2.5">
+                <button type="button" data-verify-token-btn="{{ a.booking_ref }}" class="p-1 rounded-lg bg-white border border-slate-200 hover:border-violet-400 transition shrink-0" title="Click to verify QR">
+                  {{ (a|token_qr(46))|safe }}
+                </button>
+                <div>
+                  <div class="font-mono-num font-bold text-slate-950">{{ a.token_number }}</div>
+                  <div class="font-mono-num text-[11px]" style="color:var(--sn-primary,#6C47FF);">{{ a.booking_ref }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-bold text-slate-950">{{ a.customer_name }}</div>
+              <div class="text-[11px] text-slate-500 font-mono-num">{{ a.customer_phone }}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-semibold text-slate-900">{{ a.service_name }}</div>
+              <div class="text-[11px] text-slate-500 font-mono-num">{{ a.appointment_date }} · {{ a.appointment_time }}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-semibold text-slate-800">{{ 'Online Prepaid' if a.payment_mode == 'online_prepaid' else 'Pay at Shop' }}</div>
+              <div class="text-[11px] text-slate-500">{{ a.payment_status|replace('_', ' ')|title }}</div>
+            </td>
+            <td class="py-3 px-3 font-mono-num font-bold text-slate-950">
+              {{ a.net_shopkeeper_paise|inr }}
+              <span class="block text-[10px] font-normal text-slate-400">Price {{ a.gross_amount_paise|inr }}</span>
+            </td>
+            <td class="py-3 px-3">
+              <span class="status-badge {% if a.status == 'Completed' %}status-low{% elif a.status in ('Cancelled', 'No Show') %}status-peak{% elif a.status == 'In Progress' %}status-normal{% else %}status-busy{% endif %}">
+                {{ a.status }}
+              </span>
+            </td>
+            <td class="py-3 px-3">
+              <div class="flex flex-wrap items-center gap-1.5">
+                {% if a.status in ('Pending', 'Confirmed', 'Checked In', 'In Progress') %}
+                <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="appointment_id" value="{{ a.id }}" />
+                  <input type="hidden" name="status" value="Completed" />
+                  <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white transition" style="background:var(--sn-primary,#6C47FF);">Complete</button>
+                </form>
+                <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="appointment_id" value="{{ a.id }}" />
+                  <input type="hidden" name="status" value="Cancelled" />
+                  <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 transition">Cancel</button>
+                </form>
+                {% endif %}
+                <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}" class="flex items-center gap-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="appointment_id" value="{{ a.id }}" />
+                  <select name="status" class="sms-input px-2 py-1 text-xs w-28">
+                    {% for st in ['Pending', 'Confirmed', 'Checked In', 'In Progress', 'Completed', 'Cancelled', 'No Show'] %}
+                      <option value="{{ st }}" {% if a.status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">Update</button>
+                </form>
+                {% if a.payment_mode == 'pay_at_shop' and a.payment_status == 'pending' and a.status not in ('Cancelled', 'No Show') %}
+                <form method="POST" action="{{ url_for('shopkeeper_confirm_pay_at_shop') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="appointment_id" value="{{ a.id }}" />
+                  <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">Mark Paid</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-8 text-center text-xs text-slate-500">No appointments yet for {{ active_center.name }}.</div>
+    {% endif %}
+  </div>
+
+  <!-- Staff, Services & Operating Hours -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Staff Availability -->
+    <div class="surface-panel p-6 space-y-4">
+      <h2 class="font-display text-lg font-bold text-slate-950">Staff Availability</h2>
+      <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+        {% for st in staff_list %}
+        <div class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-slate-900">{{ st.name }}</div>
+            <div class="text-[11px] text-slate-500">{{ st.role_title }}</div>
+          </div>
+          <form method="POST" action="{{ url_for('shopkeeper_manage_staff') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="toggle" />
+            <input type="hidden" name="staff_id" value="{{ st.id }}" />
+            <button type="submit" class="px-3 py-1 rounded-full font-bold text-xs {% if st.is_available %}status-low{% else %}status-peak{% endif %}">
+              {% if st.is_available %}Online{% else %}Paused{% endif %}
+            </button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      <form method="POST" action="{{ url_for('shopkeeper_manage_staff') }}" class="space-y-2 pt-3 border-t border-slate-200/80 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="add" />
+        <input type="hidden" name="center_id" value="{{ active_center.id }}" />
+        <input type="text" name="name" required placeholder="Specialist Name *" class="sms-input px-3 py-2 text-xs" />
+        <input type="text" name="role_title" required placeholder="Role Title *" class="sms-input px-3 py-2 text-xs" />
+        <button type="submit" class="w-full btn-accent py-2 text-xs">+ Add Staff</button>
+      </form>
+    </div>
+
+    <!-- Service Management -->
+    <div class="surface-panel p-6 space-y-4">
+      <h2 class="font-display text-lg font-bold text-slate-950">Services &amp; Prices</h2>
+      <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+        {% for svc in services_list %}
+        <form method="POST" action="{{ url_for('shopkeeper_update_service') }}" class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2 text-xs">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="service_id" value="{{ svc.id }}" />
+          <div class="font-bold text-slate-900 truncate">{{ svc.name }}</div>
+          <div class="flex items-center gap-1.5">
+            <input type="number" name="avg_duration_mins" value="{{ svc.avg_duration_mins }}" min="5" class="sms-input w-16 px-2 py-1 text-xs font-mono-num" />
+            <input type="number" name="price" value="{{ '%.0f'|format(svc.price) }}" min="0" class="sms-input w-20 px-2 py-1 text-xs font-mono-num" />
+            <select name="is_active" class="sms-input w-24 px-2 py-1 text-xs">
+              <option value="1" {% if svc.is_active == 1 %}selected{% endif %}>Active</option>
+              <option value="0" {% if svc.is_active == 0 %}selected{% endif %}>Paused</option>
+            </select>
+            <button type="submit" class="px-3 py-1 rounded-lg text-xs font-bold text-white" style="background:var(--sn-primary,#6C47FF);">Save</button>
+          </div>
+        </form>
+        {% endfor %}
+      </div>
+      <form method="POST" action="{{ url_for('shopkeeper_add_service') }}" class="space-y-2 pt-3 border-t border-slate-200/80 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="center_id" value="{{ active_center.id }}" />
+        <input type="text" name="name" required placeholder="New Service Name *" class="sms-input px-3 py-2 text-xs" />
+        <div class="grid grid-cols-2 gap-2">
+          <input type="number" name="avg_duration_mins" value="30" min="5" placeholder="Mins" class="sms-input px-3 py-2 text-xs" />
+          <input type="number" name="price" value="499" min="0" placeholder="Price ₹" class="sms-input px-3 py-2 text-xs" />
+        </div>
+        <button type="submit" class="w-full btn-accent py-2 text-xs">+ Add Service</button>
+      </form>
+    </div>
+
+    <!-- Operating Hours -->
+    <div class="surface-panel p-6 space-y-4">
+      <h2 class="font-display text-lg font-bold text-slate-950">Opening Hours</h2>
+      <div class="space-y-2.5">
+        {% for oh in operating_hours %}
+        <form method="POST" action="{{ url_for('shopkeeper_update_hours') }}" class="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2 text-xs">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="hours_id" value="{{ oh.id }}" />
+          <div class="font-bold text-slate-900">{{ oh.day_range }}</div>
+          <div class="flex items-center gap-1.5">
+            <input type="text" name="open_time" value="{{ oh.open_time }}" class="sms-input w-16 px-2 py-1 text-xs font-mono-num" />
+            <span>–</span>
+            <input type="text" name="close_time" value="{{ oh.close_time }}" class="sms-input w-16 px-2 py-1 text-xs font-mono-num" />
+            <label class="inline-flex items-center gap-1 text-[11px] text-slate-500">
+              <input type="checkbox" name="is_closed" value="1" {% if oh.is_closed %}checked{% endif %} />
+              Closed
+            </label>
+            <button type="submit" class="ml-auto px-3 py-1 rounded-lg text-xs font-bold text-white" style="background:var(--sn-primary,#6C47FF);">Save</button>
+          </div>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+{% if active_center %}
+<script>
+(function() {
+  const walkinToggle = document.getElementById('sk-walkin-toggle-btn');
+  const walkinDrawer = document.getElementById('sk-walkin-drawer');
+  const walkinClose = document.getElementById('sk-walkin-close-btn');
+  if (walkinToggle && walkinDrawer) {
+    walkinToggle.addEventListener('click', function() { walkinDrawer.classList.toggle('hidden'); });
+  }
+  if (walkinClose && walkinDrawer) {
+    walkinClose.addEventListener('click', function() { walkinDrawer.classList.add('hidden'); });
+  }
+
+  // Filter Pills & Live Search for Appointments Table
+  const aptRows = document.querySelectorAll('[data-sk-apt-row]');
+  const filterBtns = document.querySelectorAll('[data-sk-apt-filter]');
+  const aptSearchInput = document.getElementById('sk-apt-search');
+  let activeFilter = 'all';
+  function applyAptTableFilters() {
+    const q = (aptSearchInput ? aptSearchInput.value : '').trim().toLowerCase();
+    aptRows.forEach(function(tr) {
+      const grp = tr.getAttribute('data-sk-status-group') || 'active';
+      const txt = (tr.getAttribute('data-sk-search') || '').toLowerCase();
+      const show = (activeFilter === 'all' || grp === activeFilter) && (!q || txt.includes(q));
+      tr.style.display = show ? '' : 'none';
+    });
+  }
+  filterBtns.forEach(function(b) {
+    b.addEventListener('click', function() {
+      activeFilter = b.getAttribute('data-sk-apt-filter') || 'all';
+      filterBtns.forEach(function(btnEl) {
+        const isSel = btnEl === b;
+        btnEl.classList.toggle('bg-blue-600', isSel);
+        btnEl.classList.toggle('text-white', isSel);
+        btnEl.classList.toggle('shadow-xs', isSel);
+        btnEl.classList.toggle('text-slate-600', !isSel);
+      });
+      applyAptTableFilters();
+    });
+  });
+  if (aptSearchInput) aptSearchInput.addEventListener('input', applyAptTableFilters);
+
+  // Auto-verify newly issued walk-in token when ?verify=REF is present
+  const urlVerify = new URLSearchParams(window.location.search).get('verify');
+  const vInp = document.getElementById('sk-verify-input');
+  if (urlVerify && vInp) {
+    vInp.value = urlVerify;
+    if (window.slotnowVerifyCode) window.slotnowVerifyCode(urlVerify);
+  }
+})();
+</script>
+{% endif %}
+
+{% endblock %}

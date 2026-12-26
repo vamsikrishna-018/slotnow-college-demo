@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Notifications — SlotNow{% endblock %}
+{% block content %}
+<section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Unified Inbox</span>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-950 mt-1">Notification Centre.</h1>
+      <p class="text-xs text-slate-500 mt-1">Operational updates, payout releases, bank verification notices, and support replies.</p>
+    </div>
+    <form method="POST" action="/notifications/read">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="next" value="/notifications" />
+      <button type="submit" class="btn-accent px-4 py-2 text-xs">Mark All Read</button>
+    </form>
+  </div>
+
+  <div class="surface-panel p-6 space-y-3">
+    {% if notifications %}
+      {% for n in notifications %}
+      <a href="{{ n.link_url or url_for('index') }}"
+         class="block p-4 rounded-2xl border transition hover:border-violet-300 {{ 'bg-violet-50/70 border-violet-200' if not n.is_read else 'bg-slate-50/80 border-slate-200/80' }}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full {{ 'bg-violet-600' if not n.is_read else 'bg-slate-300' }}"></span>
+            <strong class="text-sm text-slate-950">{{ n.title }}</strong>
+          </div>
+          <span class="text-[11px] font-mono-num text-slate-400">{{ n.created_at }}</span>
+        </div>
+        <p class="text-xs text-slate-600 mt-1">{{ n.message }}</p>
+      </a>
+      {% endfor %}
+    {% else %}
+      <div class="p-10 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-slate-200/70">
+        No notifications yet. Activity alerts will appear here cleanly.
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Providers — SlotNow{% endblock %}
+
+{% block content %}
+{% set active_category = selected_category if selected_category is defined else request.args.get('category', '') %}
+{% set active_q = search_query if search_query is defined else request.args.get('q', '') %}
+{% set active_state = selected_state if selected_state is defined else request.args.get('state', '') %}
+{% set active_city = selected_city if selected_city is defined else request.args.get('city', '') %}
+{% set active_sort = sort_by if sort_by is defined else request.args.get('sort', 'recommended') %}
+
+<section class="ref-explore max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 space-y-7">
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200/80 pb-5">
+    <div>
+      <h1 class="font-display text-3xl sm:text-4xl tracking-tight">
+        <span class="font-bold text-slate-950">Local</span>
+        <span class="font-light text-slate-400">Providers.</span>
+      </h1>
+      <p class="text-sm font-light text-slate-500 mt-1">
+        <span id="nearby-count">{{ centers|length }} registered provider{{ '' if centers|length == 1 else 's' }}</span> · Live queue &amp; Google Maps
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <button id="dir-gps-sort-btn" type="button" aria-pressed="false" class="btn-accent px-4 py-2 text-xs inline-flex items-center gap-1.5">
+        <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+        <span>Near Me</span>
+      </button>
+      <button id="dir-nearby-25-toggle" type="button" aria-pressed="false" class="btn-secondary px-4 py-2 text-xs">
+        Within 25 km
+      </button>
+      <button id="dir-low-queue-toggle" type="button" aria-pressed="false" class="btn-secondary px-4 py-2 text-xs">
+        Low Wait
+      </button>
+    </div>
+  </div>
+
+  <!-- Search & Location Bar -->
+  <div class="surface-panel p-4">
+    <form action="/services" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end" data-slotnow-search-form>
+      <div class="lg:col-span-3">
+        <label for="services-category-select" class="block text-[11px] font-semibold text-slate-500 mb-1">Category</label>
+        <select id="services-category-select" name="category" class="sms-input w-full px-3.5 py-2.5 text-xs">
+          <option value="">All categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.slug }}" {% if active_category|string == cat.slug or active_category|string == cat.id|string %}selected{% endif %}>
+              {{ cat.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="lg:col-span-3">
+        <label for="services-keyword-input" class="block text-[11px] font-semibold text-slate-500 mb-1">Keyword</label>
+        <input id="services-keyword-input" type="text" name="q" value="{{ active_q }}" placeholder="Clinic, salon, tutor..." class="sms-input w-full px-3.5 py-2.5 text-xs" />
+      </div>
+
+      <div class="lg:col-span-2">
+        <label for="search-state-select" class="block text-[11px] font-semibold text-slate-500 mb-1">State</label>
+        <select id="search-state-select" name="state" data-slotnow-state data-current="{{ active_state }}" class="sms-input w-full px-3 py-2.5 text-xs">
+          <option value="">All States</option>
+          {% for state_name in india_states.keys() %}
+            <option value="{{ state_name }}" {% if active_state == state_name %}selected{% endif %}>{{ state_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="lg:col-span-2">
+        <div class="flex items-center justify-between mb-1">
+          <label for="search-city-select" class="block text-[11px] font-semibold text-slate-500">City</label>
+          <button type="button" id="detect-location-btn" data-detect-location class="detect-location-btn text-[11px] font-medium hover:underline inline-flex items-center gap-1 cursor-pointer" style="color:var(--sn-primary,#6C47FF);">
+            <i data-lucide="locate-fixed" class="w-3 h-3"></i>
+            Detect
+          </button>
+        </div>
+        <select id="search-city-select" name="city" data-slotnow-city data-current="{{ active_city }}" class="sms-input w-full px-3 py-2.5 text-xs">
+          <option value="">All Cities</option>
+          {% if active_state and active_state in india_states %}
+            {% for city_name in india_states[active_state] %}
+              <option value="{{ city_name }}" {% if active_city == city_name %}selected{% endif %}>{{ city_name }}</option>
+            {% endfor %}
+          {% else %}
+            {% for cc in city_coords|sort(attribute='city') %}
+              <option value="{{ cc.city }}" {% if active_city|lower == cc.city|lower %}selected{% endif %}>{{ cc.city }} ({{ cc.state }})</option>
+            {% endfor %}
+          {% endif %}
+        </select>
+      </div>
+
+      <div class="lg:col-span-2 flex gap-2">
+        <button type="submit" class="btn-accent flex-1 py-2.5 px-4 text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+          <i data-lucide="search" class="w-3.5 h-3.5"></i>
+          Search
+        </button>
+        {% if active_category or active_q or active_state or active_city %}
+          <a href="/services" class="btn-secondary px-3 py-2.5 text-xs inline-flex items-center justify-center">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+
+    <div class="mt-2.5 pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <a id="nearby-external" hidden target="_blank" rel="noopener noreferrer" style="color:var(--sn-primary,#6C47FF);">Find more nearby businesses on Google Maps ↗</a>
+      <span id="detect-location-status" class="font-light" style="color:var(--sn-primary,#6C47FF);"></span>
+    </div>
+  </div>
+
+  <!-- Category & Sort Pills -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <a href="/services{% if active_state or active_city or active_q %}?state={{ active_state|urlencode }}&city={{ active_city|urlencode }}&q={{ active_q|urlencode }}{% endif %}"
+         class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {% if not active_category %}bg-blue-600 text-white border-blue-600 shadow-sm{% else %}bg-white border-slate-200 text-slate-600 hover:border-violet-400{% endif %}">
+        All
+      </a>
+      {% for cat in categories %}
+        {% set is_cat_active = (active_category|string == cat.slug or active_category|string == cat.id|string) %}
+        <a href="/services?category={{ cat.slug }}{% if active_state %}&state={{ active_state|urlencode }}{% endif %}{% if active_city %}&city={{ active_city|urlencode }}{% endif %}{% if active_q %}&q={{ active_q|urlencode }}{% endif %}"
+           class="px-3.5 py-1.5 rounded-full text-xs font-medium border transition {% if is_cat_active %}bg-blue-600 text-white border-blue-600 shadow-sm{% else %}bg-white border-slate-200 text-slate-600 hover:border-violet-400{% endif %}">
+          {{ cat.name }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="flex items-center gap-1.5 text-xs">
+      <a href="/services?category={{ active_category|urlencode }}&state={{ active_state|urlencode }}&city={{ active_city|urlencode }}&q={{ active_q|urlencode }}&sort=recommended" class="px-2.5 py-1 rounded-full {% if active_sort == 'recommended' %}bg-blue-600 text-white font-semibold{% else %}bg-white text-slate-600 border border-slate-200{% endif %}">Best</a>
+      <a href="/services?category={{ active_category|urlencode }}&state={{ active_state|urlencode }}&city={{ active_city|urlencode }}&q={{ active_q|urlencode }}&sort=wait" class="px-2.5 py-1 rounded-full {% if active_sort == 'wait' %}bg-blue-600 text-white font-semibold{% else %}bg-white text-slate-600 border border-slate-200{% endif %}">Fastest</a>
+      <a href="/services?category={{ active_category|urlencode }}&state={{ active_state|urlencode }}&city={{ active_city|urlencode }}&q={{ active_q|urlencode }}&sort=price" class="px-2.5 py-1 rounded-full {% if active_sort == 'price' %}bg-blue-600 text-white font-semibold{% else %}bg-white text-slate-600 border border-slate-200{% endif %}">Lowest ₹</a>
+    </div>
+  </div>
+
+
+  <!-- Premium Design 5: fastest turns timeline (real wait data) -->
+  {% set pm_sorted = centers|sort(attribute='wait_metrics.estimated_wait_mins') %}
+  {% if pm_sorted %}
+  <div class="pm-dark" style="padding:20px 18px 8px">
+    <div class="pm-kicker">When do you want your turn?</div>
+    <h2 class="pm-serif" style="color:#F7F3EA;font-size:27px;margin:7px 0 4px">Your next <em>available turns</em></h2>
+    <p class="pm-meta">Sorted by estimated wait from live queue data. Times shown are the next recommended slot where available.</p>
+    <div class="pm-when" data-pm-chips data-filter-target=".pm-turn-card" role="group" aria-label="When do you want your turn">
+      <button type="button" class="pm-chip is-on" data-max-wait="999" aria-pressed="true">Now · ASAP</button>
+      <button type="button" class="pm-chip" data-max-wait="60" aria-pressed="false">In 1 hour</button>
+      <button type="button" class="pm-chip" data-max-wait="30" aria-pressed="false">Wait ≤ 30 min</button>
+      <a class="pm-chip" href="{{ url_for('booking') }}" style="text-decoration:none">Pick time</a>
+    </div>
+    <div class="pm-timeline">
+      {% for c in pm_sorted[:5] %}
+      <div class="pm-slotrow pm-turn-card" data-wait="{{ c.wait_metrics.estimated_wait_mins if c.wait_metrics else 999 }}">
+        <div class="pm-time" style="color:#B8B2A4"><b style="color:#F7F3EA">{% if c.recommended_slots %}{{ c.recommended_slots[0].time }}{% else %}~{{ c.wait_metrics.estimated_wait_mins if c.wait_metrics else '—' }}m{% endif %}</b>{% if c.recommended_slots %}slot{% else %}wait{% endif %}</div>
+        <div class="pm-node" style="background:#111014"></div>
+        <div class="pm-slotcard {% if loop.first %}is-best{% endif %}" style="{% if loop.first %}background:var(--pm-ivory);color:var(--pm-charcoal){% else %}background:rgba(247,243,234,.07);border-color:rgba(247,243,234,.13);color:#F7F3EA{% endif %}">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div style="font-weight:900;font-size:14.5px">{{ c.name }}</div>
+              <div class="pm-meta" {% if loop.first %}style="color:var(--pm-muted)"{% endif %}>{{ c.area }}{% if c.city %}, {{ c.city }}{% endif %} · {{ c.wait_metrics.current_queue_length if c.wait_metrics else 0 }} in queue{% if c.rating %} · ★ {{ '%.1f'|format(c.rating) }}{% endif %}</div>
+              <span class="pm-badge gold" style="margin-top:8px">{% if loop.first %}Fastest turn{% elif loop.index == 2 %}Best balance{% else %}Live queue{% endif %} · ~{{ c.wait_metrics.estimated_wait_mins if c.wait_metrics else '—' }} min wait</span>
+            </div>
+            <div style="font-weight:900;white-space:nowrap">{% if c.min_price %}₹{{ '%.0f'|format(c.min_price) }}{% endif %}</div>
+          </div>
+          <div class="flex gap-2" style="margin-top:12px">
+            <a href="/service/{{ c.id }}" class="btn-secondary px-4 py-2 text-xs" style="flex:1">Details</a>
+            <a href="/booking?center_id={{ c.id }}" class="btn-accent px-4 py-2 text-xs" style="flex:2;{% if loop.first %}background:var(--pm-charcoal)!important{% endif %}">Reserve →</a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="ref-map-layout"><div class="ref-provider-list">
+  <p id="nearby-empty" class="p-5 text-sm" aria-live="polite" hidden>No matching providers found.</p>
+  <!-- Provider Cards Grid -->
+  {% if centers %}
+    <div id="services-directory-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {% for c in centers %}
+        {% set wm = c.wait_metrics %}
+        {% set wait_mins = wm.estimated_wait_mins if wm and wm.estimated_wait_mins is defined else 10 %}
+        {% set status_label = wm.queue_status if wm and wm.queue_status is defined else 'Low' %}
+        <article data-ref-name="{{ c.name }}" data-ref-wait="{{ wait_mins }}" data-dir-card data-center-id="{{ c.id }}" data-lat="{{ c.latitude }}" data-lng="{{ c.longitude }}" data-queue-status="{{ status_label }}" data-city="{{ c.city }}" data-state="{{ c.state }}" data-area="{{ c.area }}" data-category="{{ c.category_name }}" data-address="{{ c.address }}" data-accent="{{ c.accent_color or '#2563eb' }}" data-directions="{{ c.google_links.directions_url if c.google_links is defined else 'https://www.google.com/maps/dir/?api=1&destination=' ~ c.latitude ~ ',' ~ c.longitude }}"
+          class="interactive-card group overflow-hidden flex flex-col">
+          <a href="/service/{{ c.id }}" class="relative h-44 overflow-hidden bg-slate-100 block">
+            <img src="{{ c.logo_url or c.image_url or url_for('static', filename='images/' + (c.image or 'clinic.jpg')) }}"
+                 alt="{{ c.name }}"
+                 loading="lazy"
+                 onerror="this.onerror=null;this.src='/static/images/clinic.webp';"
+                 class="w-full h-full object-cover object-[center_20%] group-hover:scale-105 transition-transform duration-500" />
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent"></div>
+
+            <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md bg-blue-600/90 text-white">
+                  ~{{ wait_mins }}m · {{ status_label }}
+                </span>
+                {% if c.photo_is_uploaded %}
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">Verified Photo</span>
+                {% elif c.is_demo_location %}
+                  <span class="sn-demo-pill backdrop-blur-md bg-white/95">Demo Provider</span>
+                {% endif %}
+              </div>
+
+              {% if (c.review_count or 0) == 0 or (c.rating or 0) == 0 %}
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-500 text-white shadow">New</span>
+              {% else %}
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-950/80 text-amber-300 backdrop-blur-md">★ {{ "%.1f"|format(c.rating) }}({{ c.review_count }})</span>
+              {% endif %}
+            </div>
+
+            <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/95 text-slate-950">{{ c.category_name }}</span>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-mono-num bg-slate-950/85 text-white"><strong class="font-semibold">₹{{ "%.0f"|format(c.min_price or 0) }}</strong><span class="font-light text-slate-300">/onwards</span></span>
+            </div>
+          </a>
+
+          <div class="p-5 flex-1 flex flex-col justify-between space-y-3">
+            <div>
+              <a href="/service/{{ c.id }}" class="block">
+                <h2 class="font-display text-lg font-semibold text-slate-950 group-hover:text-violet-600 transition line-clamp-1">
+                  {{ c.name }}
+                </h2>
+              </a>
+              <p class="text-xs font-light text-slate-500 mt-0.5 flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0" style="color:var(--sn-primary,#6C47FF);"></i>
+                <span class="truncate">{{ c.area }}{% if c.city %}, {{ c.city }}{% endif %}</span>
+                <span data-dir-distance="{{ c.id }}" class="font-medium shrink-0" style="color:var(--sn-primary,#6C47FF);"></span>
+              </p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
+              <a href="/service/{{ c.id }}" class="btn-secondary px-3.5 py-2 text-xs">Details</a>
+              <a href="{{ c.google_links.directions_url if c.google_links is defined else 'https://www.google.com/maps/dir/?api=1&destination=' ~ c.latitude ~ ',' ~ c.longitude }}" target="_blank" rel="noopener noreferrer" title="Google Maps Directions" class="w-9 h-9 rounded-full border border-violet-200 flex items-center justify-center text-violet-600 hover:bg-violet-600 hover:text-white transition shrink-0">
+                <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+              </a>
+              <a href="/booking?center_id={{ c.id }}" class="btn-accent flex-1 text-center py-2 px-4 text-xs">
+                Book →
+              </a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="surface-panel p-10 text-center max-w-md mx-auto space-y-3">
+      <h2 class="font-display text-lg font-semibold">No providers found.</h2>
+      <a href="/services" class="btn-accent px-5 py-2 text-xs inline-block">Reset Filters</a>
+    </div>
+  {% endif %}
+</div><div class="ref-map">
+  <div class="ref-map-toolbar" role="toolbar" aria-label="Map view mode">
+    <button type="button" id="ref-mode-pins" data-ref-map-mode="pins" aria-pressed="true">Interactive Pins</button>
+    <button type="button" id="ref-mode-gmaps" data-ref-map-mode="gmaps" aria-pressed="false">Google Maps</button>
+  </div>
+  <div id="ref-map-canvas" aria-label="Provider map"></div>
+  <iframe id="ref-map-embed" title="Google Maps Provider View" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen hidden></iframe>
+  <div id="ref-map-details" aria-live="polite">Select a provider to view its location.</div>
+  <p id="ref-map-status">Loading map…</p>
+</div></div></section>
+{% endblock %}

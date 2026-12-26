@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block title %}My Digital Passes — SlotNow{% endblock %}
+{% block content %}
+
+<section class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div>
+      <h1 class="font-display text-3xl sm:text-4xl tracking-tight">
+        <span class="font-bold text-slate-950">My</span>
+        <span class="font-light text-slate-400">Passes.</span>
+      </h1>
+      <p class="text-xs font-light text-slate-500 mt-1">
+        Live tokens, Google Maps &amp; Calendar sync.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="refresh-live-apts-btn" type="button" class="btn-secondary text-xs px-3.5 py-2 inline-flex items-center gap-1.5">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-600"></i>
+        <span id="live-sync-label">Sync Live Queue</span>
+      </button>
+      <a href="{{ url_for('booking') }}" class="btn-accent text-xs px-5 py-2.5">+ Book / Walk-In</a>
+    </div>
+  </div>
+
+  {% if is_local_qr_url %}
+  <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+    <span><strong>Local Dev QR Notice:</strong> Active QR verification URL points to local host (<span class="font-mono-num">{{ public_qr_base_url }}</span>). Open via ngrok HTTPS or set Public Application URL in Admin Settings for external phone camera scanning.</span>
+  </div>
+  {% endif %}
+
+  <!-- Filter Tabs & Search -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex flex-wrap gap-1.5 p-1.5 rounded-2xl sm:rounded-full bg-slate-200/70 border border-slate-200 w-fit">
+      <button type="button" data-apt-tab="active" class="px-4 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shadow-sm transition">
+        Active &amp; Upcoming
+      </button>
+      <button type="button" data-apt-tab="completed" class="px-4 py-1.5 rounded-full text-xs font-semibold text-neutral-600 transition">
+        Completed
+      </button>
+      <button type="button" data-apt-tab="cancelled" class="px-4 py-1.5 rounded-full text-xs font-semibold text-neutral-600 transition">
+        Cancelled
+      </button>
+      <button type="button" data-apt-tab="all" class="px-4 py-1.5 rounded-full text-xs font-semibold text-neutral-600 transition">
+        All ({{ appointments|length }})
+      </button>
+    </div>
+
+    <input id="apt-search-input" type="text" placeholder="Filter by Ref, Token, or Center..."
+      class="sms-input sm:w-64 px-4 py-2 text-xs rounded-full" />
+  </div>
+
+  {% if appointments %}
+  <div id="appointments-list" class="space-y-5">
+    {% for a in appointments %}
+    {% set is_active = a.status in ('Pending', 'Confirmed', 'Checked In', 'In Progress') %}
+    {% set step_idx = 4 if a.status == 'Completed' else (3 if a.status == 'In Progress' else (2 if a.status == 'Checked In' else (1 if a.status in ('Confirmed', 'Pending') else 0))) %}
+    <div data-apt-card
+         data-apt-id="{{ a.id }}"
+         data-apt-group="{{ 'active' if is_active else ('completed' if a.status == 'Completed' else 'cancelled') }}"
+         data-apt-search="{{ a.booking_ref }} {{ a.token_number }} {{ a.center_name }} {{ a.service_name }}"
+         class="surface-panel overflow-hidden {% if highlight_ref == a.booking_ref %}ring-2 ring-blue-600{% endif %}">
+
+      <div class="grid grid-cols-1 lg:grid-cols-12">
+        <!-- Main Ticket Left -->
+        <div class="lg:col-span-9 p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-mono-num font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-900 border border-slate-200">
+                {{ a.booking_ref }}
+              </span>
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full" style="background: {{ a.accent_color }}18; color: {{ a.accent_color }}">
+                {{ a.category_name }}
+              </span>
+              {% if a.booking_mode == 'walkin' %}
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700">Walk-In Queue</span>
+              {% endif %}
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700">
+                {{ 'Online Prepaid' if a.payment_mode == 'online_prepaid' else 'Pay at Shop' }}{% if a.payment_status == 'paid_online' %} · Paid (Demo){% elif a.payment_status == 'paid_at_shop' %} · Paid{% endif %}
+              </span>
+            </div>
+            <span data-live-status-badge="{{ a.id }}" class="status-badge
+              {% if a.status == 'Completed' %}status-low
+              {% elif a.status == 'In Progress' %}status-normal
+              {% elif a.status == 'Checked In' %}status-busy
+              {% elif a.status == 'Confirmed' %}status-low
+              {% elif a.status == 'Pending' %}status-busy
+              {% else %}status-peak{% endif %}">
+              {{ a.status }}
+            </span>
+          </div>
+
+          <div>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-950">{{ a.service_name }}</h2>
+            <p class="text-xs text-slate-500 mt-0.5">{{ a.center_name }} • {{ a.center_address }} • {{ a.center_phone }}</p>
+          </div>
+
+          <!-- 4-Step Lifecycle Progress -->
+          {% if a.status != 'Cancelled' %}
+          <div class="grid grid-cols-4 gap-2">
+            {% for label, idx in [('Booked', 1), ('Checked In', 2), ('In Service', 3), ('Completed', 4)] %}
+            <div class="space-y-1.5">
+              <div class="h-1.5 rounded-full transition-all {% if step_idx >= idx %}bg-blue-600{% else %}bg-slate-200{% endif %}"></div>
+              <div class="text-[10px] font-bold {% if step_idx >= idx %}text-blue-600{% else %}text-slate-400{% endif %}">
+                {{ label }}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <div class="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-200/80 text-xs">
+            <div class="space-y-1 text-slate-600">
+              <div><strong>Specialist:</strong> {{ a.staff_name or 'Center Specialist' }} ({{ a.staff_role or 'Verified Staff' }})</div>
+              <div><strong>Details:</strong> {{ a.device_or_vehicle_info or 'Standard Service' }} • <strong>Fee:</strong> <span class="font-mono-num font-bold text-slate-900">₹{{ "%.0f"|format(a.price) }}</span> ({{ a.avg_duration_mins }}m)</div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              {% if a.google_calendar_url is defined %}
+              <a href="{{ a.google_calendar_url }}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full border border-violet-200 bg-violet-50 text-violet-700 font-bold hover:bg-violet-600 hover:text-white transition inline-flex items-center gap-1.5">
+                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                <span>Add to Google Calendar</span>
+              </a>
+              {% endif %}
+              {% if a.google_directions_url is defined %}
+              <a href="{{ a.google_directions_url }}" target="_blank" rel="noopener noreferrer" class="btn-secondary text-xs px-3 py-2 inline-flex items-center gap-1" title="Google Maps Directions">
+                <i data-lucide="navigation" class="w-3.5 h-3.5 text-blue-600"></i>
+                <span>Maps</span>
+              </a>
+              {% endif %}
+
+              {% if a.status in ('Confirmed', 'Pending') and a.appointment_date == today_date %}
+              <form method="POST" action="{{ url_for('checkin_appointment', apt_id=a.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn-accent text-xs px-4 py-2 inline-flex items-center gap-1.5">
+                  <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                  <span>I've Arrived • Check In</span>
+                </button>
+              </form>
+              {% endif %}
+
+              {% if a.status in ('Pending', 'Confirmed', 'Checked In') %}
+              <button type="button"
+                onclick="openSmartReschedule({{ a.id }}, {{ a.center_id }}, {{ a.service_id }}, '{{ a.appointment_date }}', '{{ a.appointment_time }}')"
+                class="btn-secondary text-xs px-4 py-2">
+                Reschedule
+              </button>
+              <form method="POST" action="{{ url_for('cancel_appointment', apt_id=a.id) }}" onsubmit="return confirm('Cancel appointment {{ a.booking_ref }}?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="px-4 py-2 rounded-full text-xs font-semibold bg-rose-500/12 text-rose-600 hover:bg-rose-600 hover:text-white transition">
+                  Cancel
+                </button>
+              </form>
+              {% elif a.status == 'Completed' and a.center_id not in reviewed_center_ids %}
+              <a href="{{ url_for('service_details', center_id=a.center_id) }}" class="btn-primary text-xs px-4 py-2">
+                ★ Rate Visit
+              </a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Scannable QR Boarding Stub -->
+        <div class="ref-queue-stub lg:col-span-3 bg-slate-50/80 text-slate-950 p-5 sm:p-6 flex flex-col justify-between gap-4 border-0 border-t lg:border-t-0 lg:border-l border-slate-200/80">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Queue Token</div>
+              <div class="font-mono-num text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 mt-0.5">{{ a.token_number or 'TK-101' }}</div>
+              <div class="font-mono-num text-[11px] text-slate-500 mt-0.5">{{ a.booking_ref }}</div>
+            </div>
+            <div class="p-2 rounded-xl bg-white border border-slate-200 shadow-xs shrink-0 text-center" title="Scan QR with phone camera or shop scanner to verify pass">
+              <div class="w-24 h-24 mx-auto flex items-center justify-center bg-white">
+                {{ (a.qr_svg or (a|token_qr(96)))|safe }}
+              </div>
+              <a href="{{ a.qr_verify_url or ('/pass/verify?ref=' ~ a.booking_ref ~ '&token=' ~ a.token_number ~ '&cid=' ~ a.center_id) }}" class="block text-[9px] font-bold uppercase tracking-wider mt-1.5 hover:underline" style="color:var(--sn-primary,#6C47FF);">Scan Pass ↗</a>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+            <button type="button"
+              onclick="openQrFullscreen('{{ a.booking_ref }}', '{{ a.token_number or a.booking_ref }}', '{{ a.center_name|e }}', '{{ a.service_name|e }}', '{{ a.appointment_date }} {{ a.appointment_time }}', '{{ a.qr_verify_url }}', this.closest('.ref-queue-stub').querySelector('svg').outerHTML)"
+              class="btn-secondary px-2.5 py-1 text-[10px] font-bold inline-flex items-center gap-1">
+              <i data-lucide="maximize-2" class="w-3 h-3"></i>
+              <span>Full Screen</span>
+            </button>
+            <a href="{{ url_for('download_booking_pass', apt_id=a.id, dl=1) }}" class="btn-secondary px-2.5 py-1 text-[10px] font-bold inline-flex items-center gap-1">
+              <i data-lucide="download" class="w-3 h-3"></i>
+              <span>Download Pass</span>
+            </a>
+            <form method="POST" action="{{ url_for('regenerate_appointment_qr', apt_id=a.id) }}" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="next" value="/appointments?highlight={{ a.booking_ref }}" />
+              <button type="submit" class="btn-secondary px-2.5 py-1 text-[10px] font-bold inline-flex items-center gap-1" title="Regenerate signed QR link">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                <span>Refresh QR</span>
+              </button>
+            </form>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-200/80">
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase font-semibold">Date &amp; Slot</div>
+              <div class="font-mono-num font-bold text-slate-900 mt-0.5">{{ a.appointment_date[5:] }} • {{ a.appointment_time }}</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase font-semibold">Live Wait</div>
+              <div class="ref-wait-ring"><div data-live-wait="{{ a.id }}" class="font-mono-num font-bold mt-0.5" style="color:var(--sn-primary,#6C47FF);">
+                {% if a.status in ('Completed', 'Cancelled') %}—{% elif a.status == 'In Progress' %}In Bay{% else %}~{{ a.live_wait_mins }}m{% endif %}
+              </div><small class="text-slate-500">Estimated wait</small></div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Est. Start</div>
+              <div data-live-start="{{ a.id }}" class="font-mono-num font-bold mt-0.5">{{ a.live_start_time }}</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Now Serving</div>
+              <div data-live-serving="{{ a.id }}" class="font-mono-num font-bold text-amber-300 mt-0.5">{{ a.current_token_number or 'A-101' }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smart Reschedule Drawer -->
+      {% if a.status in ('Pending', 'Confirmed', 'Checked In') %}
+      <div id="resched-{{ a.id }}" class="hidden px-6 py-4 border-t border-slate-200/80 bg-slate-50">
+        <form method="POST" action="{{ url_for('reschedule_appointment', apt_id=a.id) }}" class="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">New Date</label>
+            <input type="date" id="resched-date-{{ a.id }}" name="new_date" value="{{ a.appointment_date }}" min="{{ today_date }}" required
+              onchange="loadRescheduleSlots({{ a.id }}, {{ a.center_id }}, {{ a.service_id }}, this.value, '{{ a.appointment_time }}')"
+              class="sms-input px-3 py-2 text-xs w-40" />
+          </div>
+          <div class="min-w-[230px]">
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Open Time Slots (Live Capacity)</label>
+            <select id="resched-time-{{ a.id }}" name="new_time" required class="sms-input px-3 py-2 text-xs">
+              {% for st in default_slots %}
+                <option value="{{ st }}" {% if st == a.appointment_time %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn-accent text-xs px-5 py-2.5">Save New Schedule</button>
+          <button type="button" onclick="document.getElementById('resched-{{ a.id }}').classList.add('hidden')" class="btn-secondary text-xs px-4 py-2.5">Close</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="surface-panel p-12 text-center space-y-3">
+    <img src="{{ url_for('static', filename='images/brand/slotnow-symbol.png') }}?v=3" alt="SlotNow" class="w-12 h-12 mx-auto object-contain opacity-90" />
+    <h2 class="font-display text-xl font-extrabold">No appointments yet</h2>
+    <p class="text-xs text-slate-500">Pick any of our 7 service categories to book a slot or grab an express walk-in token.</p>
+    <a href="{{ url_for('booking') }}" class="btn-accent text-xs px-5 py-2.5 inline-block">Open Booking Studio</a>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Full-Screen High-Contrast QR Viewer Modal -->
+<div id="qr-fullscreen-modal" class="hidden fixed inset-0 z-[120] bg-slate-950/75 backdrop-blur-sm p-4 flex items-center justify-center" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center space-y-4 shadow-2xl border border-slate-200">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="h-6 w-auto" />
+      <button type="button" onclick="document.getElementById('qr-fullscreen-modal').classList.add('hidden')" class="px-2.5 py-1 rounded-full bg-slate-100 text-xs font-bold text-slate-700 hover:bg-slate-200">Close</button>
+    </div>
+    <div>
+      <div id="qr-fs-token" class="font-mono-num text-3xl font-extrabold" style="color:var(--sn-primary,#6C47FF);"></div>
+      <div id="qr-fs-ref" class="font-mono-num text-xs text-slate-500 mt-0.5"></div>
+    </div>
+    <div class="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-center" id="qr-fs-svg-host"></div>
+    <div class="text-xs space-y-0.5">
+      <div id="qr-fs-center" class="font-bold text-slate-950"></div>
+      <div id="qr-fs-service" class="text-slate-600"></div>
+      <div id="qr-fs-dt" class="font-mono-num text-slate-500"></div>
+    </div>
+    <a id="qr-fs-link" href="#" class="btn-accent w-full py-2.5 text-xs inline-block">Open Verify Pass →</a>
+  </div>
+</div>
+
+<script>
+function openQrFullscreen(ref, tok, center, service, dt, verifyUrl, svgHtml) {
+  var m = document.getElementById('qr-fullscreen-modal');
+  if (!m) return;
+  document.getElementById('qr-fs-token').textContent = tok;
+  document.getElementById('qr-fs-ref').textContent = 'Ref: ' + ref;
+  document.getElementById('qr-fs-center').textContent = center;
+  document.getElementById('qr-fs-service').textContent = service;
+  document.getElementById('qr-fs-dt').textContent = dt;
+  document.getElementById('qr-fs-link').href = verifyUrl || ('/pass/verify?ref=' + encodeURIComponent(ref));
+  var host = document.getElementById('qr-fs-svg-host');
+  host.innerHTML = svgHtml || '';
+  var svg = host.querySelector('svg');
+  if (svg) {
+    svg.setAttribute('width', '260');
+    svg.setAttribute('height', '260');
+    svg.style.width = '260px';
+    svg.style.height = '260px';
+  }
+  m.classList.remove('hidden');
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/index.py":{"includeFiles":"{app.py,config.py,database.py,finance.py,qr_utils.py,templates/**,static/**}","maxDuration":60}},"rewrites":[{"destination":"/api/index.py","source":"/(.*)"}]}

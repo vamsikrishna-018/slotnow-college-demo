@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Vendor Management — SlotNow Admin{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <div class="surface-panel p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Vendor Directory &amp; Governance</span>
+        <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">Vendor Management ({{ filtered_vendors|length }})</h1>
+      </div>
+      <a href="/admin/onboarding" class="btn-accent px-5 py-2.5 text-xs">+ Onboard Vendor</a>
+    </div>
+
+    <form method="GET" action="/admin/vendors" class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-200/80 text-xs">
+      <div class="sm:col-span-5">
+        <input type="text" name="q" value="{{ vendor_filters.q }}" placeholder="Search vendor name, city, state, or owner email..." class="sms-input px-3.5 py-2 text-xs" />
+      </div>
+      <div class="sm:col-span-3">
+        <select name="category" class="sms-input px-3 py-2 text-xs">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.slug }}" {% if vendor_filters.category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <select name="status" class="sms-input px-3 py-2 text-xs">
+          <option value="">All Statuses</option>
+          <option value="active" {% if vendor_filters.status == 'active' %}selected{% endif %}>Active</option>
+          <option value="suspended" {% if vendor_filters.status == 'suspended' %}selected{% endif %}>Suspended</option>
+          <option value="deactivated" {% if vendor_filters.status == 'deactivated' %}selected{% endif %}>Deactivated</option>
+          <option value="pending_agreement" {% if vendor_filters.status == 'pending_agreement' %}selected{% endif %}>Pending Agreement</option>
+        </select>
+      </div>
+      <div class="sm:col-span-2 flex gap-2">
+        <button type="submit" class="btn-accent flex-1 py-2 text-xs">Filter</button>
+        <a href="/admin/vendors" class="btn-secondary px-3 py-2 text-xs">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Individual Vendor Cards Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    {% for v in filtered_vendors %}
+    {% set v_status = (v.vendor_status or 'active')|lower %}
+    <div class="surface-panel p-5 flex flex-col justify-between gap-4">
+      <div class="space-y-3">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+              <img src="{{ v.logo_url or v.image_url or '/static/images/clinic.webp' }}" alt="{{ v.name }}" loading="lazy"
+                   onerror="this.onerror=null;this.src='/static/images/clinic.webp';" class="w-full h-full object-cover" />
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">{{ v.category_name }}</span>
+                {% if v.photo_is_uploaded %}
+                  <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700">Photo</span>
+                {% elif v.is_demo_location %}
+                  <span class="sn-demo-pill">Demo</span>
+                {% endif %}
+              </div>
+              <h2 class="font-display text-base font-bold text-slate-950 mt-0.5 truncate">{{ v.name }}</h2>
+              <p class="text-xs text-slate-500 truncate">{{ v.city }}, {{ v.state }}</p>
+            </div>
+          </div>
+          <span class="status-badge shrink-0 {% if v_status == 'active' %}status-low{% elif v_status == 'suspended' %}status-busy{% elif v_status == 'deactivated' %}status-peak{% else %}status-normal{% endif %}">
+            {{ v_status|replace('_', ' ')|title }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-center text-xs">
+          <div>
+            <div class="text-[10px] text-slate-400">Rate</div>
+            <div class="font-mono-num font-bold text-slate-900">
+              {% if v.commission_type == 'percentage' %}{{ "%.1f"|format((v.commission_value_bp or 1000)/100) }}%{% elif v.commission_type == 'fixed' %}₹{{ (v.commission_value_bp/100)|int }}{% else %}0%{% endif %}
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400">Cycle</div>
+            <div class="font-bold text-slate-800">{{ (v.settlement_cycle or 'weekly')|title }}</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400">Wait</div>
+            <div class="font-mono-num font-bold" style="color:var(--sn-primary,#6C47FF);">~{{ v.wait_metrics.estimated_wait_mins if v.wait_metrics else 10 }}m</div>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-500 truncate">
+          Owner: <strong class="text-slate-700">{{ v.owner_name or 'Unassigned' }}</strong>
+          {% if v.owner_email %} · <span class="font-mono-num">{{ v.owner_email }}</span>{% endif %}
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200/80 flex flex-wrap items-center gap-2">
+        <a href="/admin/vendors/{{ v.id }}" class="btn-accent flex-1 py-2 text-xs text-center">Open Profile →</a>
+        {% if v_status == 'active' %}
+        <form method="POST" action="/admin/vendors/{{ v.id }}/status">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="suspend" />
+          <input type="hidden" name="next" value="/admin/vendors" />
+          <button type="submit" class="btn-secondary px-3 py-2 text-xs text-amber-700">Suspend</button>
+        </form>
+        {% else %}
+        <form method="POST" action="/admin/vendors/{{ v.id }}/status">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="reactivate" />
+          <input type="hidden" name="next" value="/admin/vendors" />
+          <button type="submit" class="btn-secondary px-3 py-2 text-xs" style="color:var(--sn-primary,#6C47FF);">Reactivate</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="col-span-full surface-panel p-10 text-center text-sm text-slate-500">No vendors match your filters.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

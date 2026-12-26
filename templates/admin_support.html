@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Analysis &amp; Support — SlotNow Admin{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest inline-flex items-center gap-2" style="color:var(--sn-primary,#6C47FF);">
+        <span class="live-dot"></span>
+        Analytics &amp; Customer / Vendor Support Desk
+      </span>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-950 mt-1">Analysis &amp; Support Tickets ({{ stats.open_tickets }} Open)</h1>
+      <p class="text-xs text-slate-500 mt-1">Assign priorities, delegate tickets to administrators, log official resolution notes, and notify submitters automatically.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="px-3 py-1.5 rounded-full bg-slate-100 font-bold text-slate-700 font-mono-num">{{ support_tickets|length }} Matching</span>
+      <a href="{{ url_for('admin_dashboard') }}" class="btn-secondary px-3.5 py-2 text-xs">← Admin Overview</a>
+    </div>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <form method="GET" action="{{ url_for('admin_support_page') }}" class="surface-panel p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+    <input type="text" name="q" value="{{ support_filters.q }}" placeholder="Search subject, message or email..." class="sms-input px-3 py-2 lg:col-span-2" />
+    <select name="status" class="sms-input px-3 py-2">
+      <option value="All" {% if support_filters.status in ('', 'All') %}selected{% endif %}>All Statuses</option>
+      <option value="Open" {% if support_filters.status == 'Open' %}selected{% endif %}>Open</option>
+      <option value="In Review" {% if support_filters.status == 'In Review' %}selected{% endif %}>In Review</option>
+      <option value="Resolved" {% if support_filters.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+    </select>
+    <select name="priority" class="sms-input px-3 py-2">
+      <option value="All" {% if support_filters.priority in ('', 'All') %}selected{% endif %}>All Priorities</option>
+      <option value="High" {% if support_filters.priority == 'High' %}selected{% endif %}>High Priority</option>
+      <option value="Medium" {% if support_filters.priority == 'Medium' %}selected{% endif %}>Medium Priority</option>
+      <option value="Low" {% if support_filters.priority == 'Low' %}selected{% endif %}>Low Priority</option>
+    </select>
+    <div class="flex gap-2">
+      <select name="role" class="sms-input px-3 py-2 flex-1">
+        <option value="all" {% if support_filters.role in ('', 'all') %}selected{% endif %}>All Roles</option>
+        <option value="customer" {% if support_filters.role == 'customer' %}selected{% endif %}>Customer</option>
+        <option value="shopkeeper" {% if support_filters.role == 'shopkeeper' %}selected{% endif %}>Shopkeeper</option>
+      </select>
+      <button type="submit" class="btn-accent px-4 py-2 text-xs shrink-0">Apply</button>
+    </div>
+  </form>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Category Volume Breakdown -->
+    <div class="lg:col-span-4 surface-panel p-6 space-y-4">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Category Volume Breakdown</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Live distribution of platform appointments by service category.</p>
+      </div>
+      <div class="space-y-3 text-xs">
+        {% for item in cat_chart %}
+        <div class="space-y-1">
+          <div class="flex justify-between font-semibold">
+            <span class="text-slate-800">{{ item.name }}</span>
+            <span class="font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ item.count }} bookings</span>
+          </div>
+          <meter class="w-full h-2" min="0" max="{{ [stats.total_appointments, 1]|max }}" value="{{ item.count }}"></meter>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Interactive Support Inbox -->
+    <div class="lg:col-span-8 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Support Tickets Queue ({{ support_tickets|length }})</h2>
+      </div>
+      <div class="space-y-4 text-xs max-h-[720px] overflow-y-auto pr-1">
+        {% for t in support_tickets %}
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono-num font-bold text-slate-500">#{{ t.id }}</span>
+                <strong class="text-sm text-slate-950">{{ t.topic or t.subject }}</strong>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-700">{{ (t.user_role or 'customer')|title }}</span>
+                {% if t.category %}
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50" style="color:var(--sn-primary,#6C47FF);">{{ t.category }}</span>
+                {% endif %}
+                {% if t.is_demo %}
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Demo</span>
+                {% endif %}
+              </div>
+              <div class="text-slate-600">{{ t.name }} (<span class="font-mono-num">{{ t.email }}</span>) · Created {{ t.created_at }}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if t.priority == 'High' %}bg-rose-50 text-rose-700{% elif t.priority == 'Low' %}bg-slate-200 text-slate-700{% else %}bg-amber-50 text-amber-800{% endif %}">
+                {{ t.priority or 'Medium' }}
+              </span>
+              <span class="status-badge {% if t.status == 'Resolved' %}status-low{% elif t.status == 'In Review' %}status-normal{% else %}status-busy{% endif %}">{{ t.status }}</span>
+            </div>
+          </div>
+
+          <p class="p-3 rounded-xl bg-white border border-slate-200/70 text-slate-700 leading-relaxed">{{ t.message }}</p>
+
+          {% if t.admin_response or t.resolution_note %}
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-emerald-900 space-y-1">
+            {% if t.admin_response %}<div><strong>Admin Reply:</strong> {{ t.admin_response }}</div>{% endif %}
+            {% if t.resolution_note %}<div><strong>Resolution Note:</strong> {{ t.resolution_note }}</div>{% endif %}
+            {% if t.resolved_at %}<div class="text-[10px] font-mono-num text-emerald-700">Resolved at {{ t.resolved_at }}{% if t.assigned_admin_name %} · Assigned to {{ t.assigned_admin_name }}{% endif %}</div>{% endif %}
+          </div>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('admin_update_support_status') }}" class="space-y-2 pt-2 border-t border-slate-200/70">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="ticket_id" value="{{ t.id }}" />
+            <input type="hidden" name="next" value="/admin/support" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select name="status" class="sms-input px-2.5 py-1.5 text-xs">
+                <option value="Open" {% if t.status == 'Open' %}selected{% endif %}>Open</option>
+                <option value="In Review" {% if t.status == 'In Review' %}selected{% endif %}>In Review</option>
+                <option value="Resolved" {% if t.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+              </select>
+              <select name="priority" class="sms-input px-2.5 py-1.5 text-xs">
+                <option value="High" {% if t.priority == 'High' %}selected{% endif %}>Priority: High</option>
+                <option value="Medium" {% if (t.priority or 'Medium') == 'Medium' %}selected{% endif %}>Priority: Medium</option>
+                <option value="Low" {% if t.priority == 'Low' %}selected{% endif %}>Priority: Low</option>
+              </select>
+              <select name="assigned_to_user_id" class="sms-input px-2.5 py-1.5 text-xs">
+                <option value="">Assign Admin...</option>
+                {% for au in admin_users %}
+                <option value="{{ au.id }}" {% if t.assigned_to_user_id == au.id %}selected{% endif %}>{{ au.full_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input type="text" name="admin_response" value="{{ t.admin_response or '' }}" placeholder="Visible response sent to user..." class="sms-input px-2.5 py-1.5 text-xs" />
+              <div class="flex gap-2">
+                <input type="text" name="resolution_note" value="{{ t.resolution_note or '' }}" placeholder="Internal resolution summary..." class="sms-input px-2.5 py-1.5 text-xs flex-1" />
+                <button type="submit" class="btn-accent px-4 py-1.5 text-xs shrink-0">Save Update</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-slate-500 bg-slate-50 rounded-2xl">No support tickets match the active filters.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

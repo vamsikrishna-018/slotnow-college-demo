@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Services &amp; Pricing — SlotNow Vendor{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  {% if active_center %}
+  {% set next_self = '/shopkeeper/services?provider_id=' ~ active_center.id %}
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Visual Catalog &amp; Packages</span>
+      <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">Services &amp; Pricing · {{ active_center.name }}</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Manage service imagery, packages, capacity overrides, pricing, durations, and customer-facing previews.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/service/{{ active_center.id }}" class="btn-secondary px-4 py-2 text-xs">Customer Preview ↗</a>
+      <span class="px-3 py-1 rounded-full text-xs font-bold font-mono-num" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">{{ services_list|length }} Packages</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Visual Service Cards Grid -->
+    <div class="lg:col-span-8 space-y-4">
+      <h2 class="font-display text-lg font-bold text-slate-950">Existing Services &amp; Bundles</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for s in services_list %}
+        {% set pkg_items = [] %}
+        <div class="surface-panel overflow-hidden flex flex-col justify-between">
+          <div class="relative h-32 bg-slate-100">
+            <img src="{{ s.image_url or active_center.image_url or '/static/images/clinic.webp' }}" alt="{{ s.name }}"
+                 loading="lazy" onerror="this.onerror=null;this.src='/static/images/clinic.webp';"
+                 class="w-full h-full object-cover" />
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+              {% if s.is_package %}
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:var(--sn-primary,#6C47FF);">Combo Package</span>
+              {% else %}
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/95 text-slate-800">{{ s.device_or_vehicle_type }}</span>
+              {% endif %}
+            </div>
+            <div class="absolute top-2.5 right-2.5">
+              <span class="status-badge {{ 'status-low' if s.is_active else 'status-peak' }}">{{ 'Active' if s.is_active else 'Paused' }}</span>
+            </div>
+          </div>
+
+          <form method="POST" action="{{ url_for('shopkeeper_update_service') }}" enctype="multipart/form-data" class="p-4 space-y-3 text-xs flex-1 flex flex-col justify-between">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="service_id" value="{{ s.id }}" />
+            <input type="hidden" name="next" value="{{ next_self }}" />
+            <div class="space-y-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase">Service Title</label>
+                <input type="text" name="name" value="{{ s.name }}" required class="sms-input px-3 py-1.5 text-xs font-bold" />
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[10px] text-slate-400">Price (₹)</label>
+                  <input type="number" name="price" min="0" step="10" value="{{ s.price|int }}" class="sms-input px-2.5 py-1.5 font-mono-num text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400">Duration (m)</label>
+                  <input type="number" name="avg_duration_mins" min="5" max="240" value="{{ s.avg_duration_mins }}" class="sms-input px-2.5 py-1.5 font-mono-num text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400">Cap. Override</label>
+                  <input type="number" name="slot_capacity_override" min="0" max="50" value="{{ s.slot_capacity_override or 0 }}" class="sms-input px-2.5 py-1.5 font-mono-num text-xs" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">Description</label>
+                <input type="text" name="description" value="{{ s.description }}" class="sms-input px-2.5 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400">Preset Image or Upload New</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <select name="image_url" class="sms-input px-2 py-1 text-[11px]">
+                    <option value="{{ s.image_url }}">Keep Current</option>
+                    {% for slug, img_p in category_stock_images.items() %}
+                      <option value="{{ img_p }}" {% if s.image_url == img_p %}selected{% endif %}>{{ slug|title }} Photo</option>
+                    {% endfor %}
+                  </select>
+                  <input type="file" name="service_image" accept=".png,.jpg,.jpeg,.webp" class="text-[10px] text-slate-500" />
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/70">
+              <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                  <input type="checkbox" name="is_active" value="1" {% if s.is_active %}checked{% endif %} /> Active
+                </label>
+                <label class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                  <input type="checkbox" name="is_package" value="1" {% if s.is_package %}checked{% endif %} /> Package
+                </label>
+              </div>
+              <button type="submit" class="btn-accent px-3.5 py-1.5 text-xs">Save Card</button>
+            </div>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Add New Service / Package Form -->
+    <div class="lg:col-span-4 surface-panel p-6 space-y-4">
+      <h2 class="font-display text-lg font-bold text-slate-950">Add Service or Package</h2>
+      <form method="POST" action="{{ url_for('shopkeeper_add_service') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="center_id" value="{{ active_center.id }}" />
+        <input type="hidden" name="next" value="{{ next_self }}" />
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Service / Package Name *</label>
+          <input type="text" name="name" required placeholder="e.g. Executive Wellness Pack" class="sms-input px-3 py-2 text-xs" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Fee (₹)</label>
+            <input type="number" name="price" value="499" min="0" class="sms-input px-2.5 py-2 text-xs font-mono-num" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Mins</label>
+            <input type="number" name="avg_duration_mins" value="30" min="5" class="sms-input px-2.5 py-2 text-xs font-mono-num" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Cap.</label>
+            <input type="number" name="slot_capacity_override" value="0" min="0" class="sms-input px-2.5 py-2 text-xs font-mono-num" />
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" name="is_package" value="1" /> Mark as Combo Service Package
+        </label>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Included Items (comma-separated, if package)</label>
+          <input type="text" name="package_items" placeholder="Haircut, Beard Styling, Head Massage" class="sms-input px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Service Image Preset or Upload</label>
+          <select name="image_url" class="sms-input px-3 py-2 text-xs mb-2">
+            {% for slug, img_p in category_stock_images.items() %}
+              <option value="{{ img_p }}" {% if active_center.category_slug == slug %}selected{% endif %}>{{ slug|title }} Visual</option>
+            {% endfor %}
+          </select>
+          <input type="file" name="service_image" accept=".png,.jpg,.jpeg,.webp" class="text-xs text-slate-600" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Description</label>
+          <textarea name="description" rows="2" placeholder="Clear customer-facing highlights..." class="sms-input px-3 py-2 text-xs"></textarea>
+        </div>
+        <button type="submit" class="btn-accent w-full py-2.5 text-xs">Add to Customer Catalog →</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

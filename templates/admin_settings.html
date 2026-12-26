@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Platform Settings — SlotNow Admin{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest inline-flex items-center gap-2" style="color:var(--sn-primary,#6C47FF);">
+        <span class="live-dot"></span>
+        System Configuration · Persisted Rules &amp; Maintenance
+      </span>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-950 mt-1">Platform Settings, QR URL, Permissions &amp; Integrations.</h1>
+      <p class="text-xs text-slate-500 mt-1">All rules below are stored securely in SQLite and take immediate effect across QR verification, bookings, payouts, and notifications.</p>
+    </div>
+    <div class="text-right font-mono-num text-xs">
+      <div class="font-bold text-slate-900">SQLite Size: {{ db_size_kb }} KB</div>
+      <div class="text-slate-500">{{ stats.genuine_appointments }} genuine · {{ stats.demo_appointments }} demo bookings</div>
+    </div>
+  </div>
+
+  <!-- Primary Functional Platform Configuration Form -->
+  <form method="POST" action="{{ url_for('admin_save_platform_settings') }}" class="surface-panel p-6 space-y-6 text-xs">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Core Platform, QR URL, Commission &amp; Booking Rules</h2>
+        <p class="text-slate-500 mt-0.5">Configure public domain links embedded in mobile camera QR codes plus platform-wide settlement and booking constraints.</p>
+      </div>
+      <button type="submit" class="btn-accent px-5 py-2.5 text-xs">Save Platform Configuration</button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="md:col-span-2 lg:col-span-1">
+        <label class="block font-bold text-slate-700 mb-1">Public QR Application Base URL (No trailing slash)</label>
+        <input type="url" name="public_app_url" value="{{ platform_settings.public_app_url }}" placeholder="https://your-app.ngrok-free.app or https://slotnow.example.com" class="sms-input px-3 py-2 font-mono-num" />
+        <p class="text-[11px] text-slate-500 mt-1">
+          Effective QR Base: <span class="font-mono-num font-bold" style="color:var(--sn-primary,#6C47FF);">{{ public_qr_base_url }}</span>
+          {% if is_local_qr_url %}<span class="text-amber-700 font-semibold">(Local only — set ngrok/production HTTPS for mobile cameras)</span>{% endif %}
+        </p>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Default Vendor Commission Type</label>
+        <select name="default_commission_type" class="sms-input px-3 py-2">
+          <option value="percentage" {% if platform_settings.default_commission_type == 'percentage' %}selected{% endif %}>Percentage (%)</option>
+          <option value="fixed" {% if platform_settings.default_commission_type == 'fixed' %}selected{% endif %}>Fixed Fee (₹)</option>
+          <option value="zero" {% if platform_settings.default_commission_type == 'zero' %}selected{% endif %}>Zero Fee (0%)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Default Commission Rate (% or ₹)</label>
+        <input type="number" step="0.5" min="0" max="50" name="default_commission_pct" value="{{ ((platform_settings.default_commission_bp|int) / 100)|round(2) }}" class="sms-input px-3 py-2 font-mono-num" />
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Minimum Vendor Payout Request (₹)</label>
+        <input type="number" min="0" step="10" name="min_payout_rupees" value="{{ platform_settings.min_payout_rupees }}" class="sms-input px-3 py-2 font-mono-num" />
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Max Advance Booking Horizon (Days)</label>
+        <input type="number" min="1" max="90" name="max_advance_days" value="{{ platform_settings.max_advance_days }}" class="sms-input px-3 py-2 font-mono-num" />
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Cancellation Cutoff Window (Minutes)</label>
+        <input type="number" min="0" max="1440" name="cancellation_cutoff_mins" value="{{ platform_settings.cancellation_cutoff_mins }}" class="sms-input px-3 py-2 font-mono-num" />
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Active Vendor Partnership Agreement Version</label>
+        <input type="text" name="active_terms_version" value="{{ platform_settings.active_terms_version }}" class="sms-input px-3 py-2 font-mono-num" />
+      </div>
+    </div>
+
+    <!-- Functional Toggles -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-slate-200/80">
+      <label class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 cursor-pointer">
+        <div>
+          <div class="font-bold text-slate-900">Allow Pay at Shop</div>
+          <div class="text-[11px] text-slate-500">Enables cash/UPI collection at provider counter</div>
+        </div>
+        <input type="checkbox" name="allow_pay_at_shop" value="1" {% if platform_settings.allow_pay_at_shop == '1' %}checked{% endif %} class="w-4 h-4 accent-[#6C47FF]" />
+      </label>
+
+      <label class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 cursor-pointer">
+        <div>
+          <div class="font-bold text-slate-900">Enforce Strict Slot Capacity</div>
+          <div class="text-[11px] text-slate-500">Blocks concurrent bookings beyond vendor limit</div>
+        </div>
+        <input type="checkbox" name="enforce_booking_capacity" value="1" {% if platform_settings.enforce_booking_capacity == '1' %}checked{% endif %} class="w-4 h-4 accent-[#6C47FF]" />
+      </label>
+
+      <label class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 cursor-pointer">
+        <div>
+          <div class="font-bold text-slate-900">Strict Bank Verification</div>
+          <div class="text-[11px] text-slate-500">Require verified bank for real transfer batches</div>
+        </div>
+        <input type="checkbox" name="strict_bank_verification" value="1" {% if platform_settings.strict_bank_verification == '1' %}checked{% endif %} class="w-4 h-4 accent-[#6C47FF]" />
+      </label>
+
+      <label class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 cursor-pointer">
+        <div>
+          <div class="font-bold text-slate-900">Notify Admins on Payout Request</div>
+          <div class="text-[11px] text-slate-500">Pushes real-time alert to inbox on request</div>
+        </div>
+        <input type="checkbox" name="notify_admin_on_payout" value="1" {% if platform_settings.notify_admin_on_payout == '1' %}checked{% endif %} class="w-4 h-4 accent-[#6C47FF]" />
+      </label>
+
+      <label class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 cursor-pointer">
+        <div>
+          <div class="font-bold text-slate-900">Notify Vendors on Settlement</div>
+          <div class="text-[11px] text-slate-500">Alerts shopkeeper when batch is approved/settled</div>
+        </div>
+        <input type="checkbox" name="notify_vendor_on_settlement" value="1" {% if platform_settings.notify_vendor_on_settlement == '1' %}checked{% endif %} class="w-4 h-4 accent-[#6C47FF]" />
+      </label>
+
+      <label class="p-3.5 rounded-2xl border border-violet-200/80 flex items-center justify-between gap-3 cursor-pointer" style="background:var(--sn-primary-soft,#F1EDFF);">
+        <div>
+          <div class="font-bold" style="color:var(--sn-primary,#6C47FF);">Demo Presentation Showcase Mode</div>
+          <div class="text-[11px] text-slate-600">Displays synthetic badge across 10-city catalog</div>
+        </div>
+        <input type="checkbox" name="demo_showcase_enabled" value="1" {% if platform_settings.demo_showcase_enabled == '1' %}checked{% endif %} class="w-4 h-4 accent-[#6C47FF]" />
+      </label>
+    </div>
+  </form>
+
+  <!-- Database Maintenance, Demo Dataset Control & Google Integrations -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Maintenance & Demo Dataset Controls -->
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4 text-xs">
+      <h2 class="font-display text-lg font-bold text-slate-950">Demo Dataset &amp; SQLite Database Maintenance</h2>
+      <p class="text-slate-500">Safely manage repeatable synthetic city demonstration records without touching genuine customer/shopkeeper accounts or real bookings.</p>
+
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="font-mono-num text-xl font-extrabold text-slate-950">{{ stats.demo_centers }}</div>
+          <div class="text-[10px] font-bold text-slate-500 uppercase mt-0.5">Demo Providers</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="font-mono-num text-xl font-extrabold text-slate-950">{{ stats.demo_customers }}</div>
+          <div class="text-[10px] font-bold text-slate-500 uppercase mt-0.5">Demo Customers</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="font-mono-num text-xl font-extrabold" style="color:var(--sn-primary,#6C47FF);">{{ stats.demo_appointments }}</div>
+          <div class="text-[10px] font-bold text-slate-500 uppercase mt-0.5">Demo Bookings</div>
+        </div>
+      </div>
+
+      <form method="POST" action="{{ url_for('admin_database_maintenance') }}" class="flex flex-wrap gap-2.5 pt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" name="maintenance_action" value="reseed_demo" class="btn-accent px-4 py-2 text-xs">Verify / Reseed Demo Dataset</button>
+        <button type="submit" name="maintenance_action" value="regenerate_all_qr" class="btn-secondary px-4 py-2 text-xs font-bold">Regenerate All Pass QRs</button>
+        <button type="submit" name="maintenance_action" value="integrity_check" class="btn-secondary px-4 py-2 text-xs">SQLite Quick Integrity Check</button>
+        <button type="submit" name="maintenance_action" value="purge_demo" class="px-4 py-2 rounded-xl border border-rose-200 bg-white text-rose-600 font-bold hover:bg-rose-50 text-xs">Purge Demo Data Only</button>
+      </form>
+    </div>
+
+    <!-- Google Maps & OAuth Credentials -->
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4 text-xs">
+      <h2 class="font-display text-lg font-bold text-slate-950">Google Maps &amp; OAuth 2.0 Credentials</h2>
+      <form method="POST" action="{{ url_for('admin_update_google_config') }}" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="next" value="/admin/settings" />
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Google Maps JavaScript API Key ({{ 'Configured' if google_status.maps_js_api else 'Fallback Leaflet Active' }})</label>
+          <input type="text" name="google_maps_api_key" value="{{ google_status.maps_key_masked }}" placeholder="AIza..." class="sms-input px-3 py-2 font-mono-num" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Google OAuth Client ID ({{ 'Enabled' if google_status.oauth_enabled else 'Local Demo Active' }})</label>
+            <input type="text" name="google_oauth_client_id" value="{{ google_status.oauth_client_id }}" class="sms-input px-3 py-2 font-mono-num" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Google OAuth Client Secret</label>
+            <input type="password" name="google_oauth_client_secret" placeholder="Leave blank to keep unchanged" class="sms-input px-3 py-2 font-mono-num" />
+          </div>
+        </div>
+        <button type="submit" class="btn-secondary w-full py-2.5 text-xs font-bold">Save External Integration Keys</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Permissions, Audit History & Registered Accounts -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-5 surface-panel p-6 space-y-4 text-xs">
+      <h2 class="font-display text-lg font-bold text-slate-950">Administrator Roles &amp; Security Guards</h2>
+      <div class="space-y-2.5">
+        {% for au in admin_users %}
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+          <div>
+            <div class="font-bold text-slate-900">{{ au.full_name }}</div>
+            <div class="font-mono-num text-slate-500">{{ au.email }}</div>
+          </div>
+          <span class="status-badge status-low">Full Admin RBAC</span>
+        </div>
+        {% endfor %}
+        <div class="p-3 rounded-xl bg-violet-50/70 border border-violet-200/80 text-slate-700 space-y-1">
+          <div class="font-bold" style="color:var(--sn-primary,#6C47FF);">Active Enforced Security Policies</div>
+          <div>• CSRF protection enabled on all POST routes &amp; forms</div>
+          <div>• Settlement approval strictly separated from transfer confirmation</div>
+          <div>• Bank account masking &amp; PII redaction on unauthenticated QR scans</div>
+        </div>
+      </div>
+
+      <h3 class="font-display text-sm font-bold text-slate-950 pt-2">Recent Settings &amp; Financial Audits</h3>
+      <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
+        {% for al in audit_logs[:12] %}
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+          <span class="font-semibold text-slate-800 truncate">{{ al.action|replace('_', ' ')|title }}</span>
+          <span class="font-mono-num text-[10px] text-slate-500 shrink-0">{{ al.created_at }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="lg:col-span-7 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Registered Accounts ({{ stats.total_customers + shopkeeper_users|length + admin_users|length }} total · Top {{ customers|length }})</h2>
+      </div>
+      <div class="overflow-x-auto max-h-96 overflow-y-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200/80 text-[10px] font-bold uppercase text-slate-500">
+              <th class="py-2 px-2">Name</th>
+              <th class="py-2 px-2">Email</th>
+              <th class="py-2 px-2">Role</th>
+              <th class="py-2 px-2">Type</th>
+              <th class="py-2 px-2">Account Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200/70">
+            {% for u in customers[:50] %}
+            <tr>
+              <td class="py-2 px-2 font-bold text-slate-900">{{ u.full_name }}</td>
+              <td class="py-2 px-2 font-mono-num text-slate-600">{{ u.email }}</td>
+              <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold">{{ u.role }}</span></td>
+              <td class="py-2 px-2">
+                {% if u.is_demo %}
+                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">Demo</span>
+                {% else %}
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-[10px] font-bold text-emerald-700">Genuine</span>
+                {% endif %}
+              </td>
+              <td class="py-2 px-2"><span class="status-badge status-low">{{ (u.account_status or 'active')|replace('_',' ')|title }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

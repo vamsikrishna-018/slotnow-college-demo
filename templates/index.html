@@ -1,0 +1,2502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>SlotNow — All-in-One Local Service Booking Platform</title>
+  <meta name="description" content="Discover nearby clinics, salons, tutors, and auto bays, pick your preferred time slot, and track live queues with SlotNow." />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}?v=3" />
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='images/brand/favicon-32x32.png') }}?v=3" />
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='images/brand/favicon-16x16.png') }}?v=3" />
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='images/brand/apple-touch-icon.png') }}?v=3" />
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}?v=3" />
+  <style>
+    :root {
+      --bg-page: #FAF7F1;
+      --bg-panel: #ffffff;
+      --bg-well: #f9f8fa;
+      --bg-row: #f9f9fb;
+      --bg-footer: #f8f7fa;
+      --bg-toggle: #f7f6f9;
+      --ink-heading: #111014;
+      --ink-strong: #222222;
+      --ink-body: #656269;
+      --ink-detail: #65616a;
+      --ink-muted: #9b989f;
+      --ink-counter: #8d8991;
+      --ink-provider: #3d3a42;
+      --violet-brand: #4B2E83;
+      --violet-btn: #111014;
+      --violet-icon: #4B2E83;
+      --violet-seg: #4B2E83;
+      --violet-chip: #4B2E83;
+      --violet-bar: #C6A15B;
+      --violet-bar-mid: #6247a8;
+      --violet-bar-dark: #463574;
+      --violet-hub: #c9b8fb;
+      --violet-ring: #c8c3ee;
+      --orange-btn: #111014;
+      --orange-icon: #C6A15B;
+      --orange-label: #9A7B3F;
+      --border-nav: #ecebee;
+      --border-card: #e8e8ed;
+      --border-btn: #e0e1e8;
+      --border-ring: #d9d9e2;
+      --line-hair: #e5e3ea;
+      --line-dot: #f08a72;
+      --line-grid: #e2e1e9;
+      --line-row: #efeff3;
+      --avatar-bg: #dcdce2;
+      --bezel: #141414;
+      --star: #C6A15B;
+      --shadow-nav: 0 10px 30px rgba(139, 124, 200, 0.06);
+      --shadow-card: 0 18px 40px rgba(144, 128, 198, 0.06);
+      --shadow-quote: 0 16px 36px rgba(150, 134, 196, 0.07);
+      --shadow-orange: 0 10px 22px rgba(255, 87, 56, 0.28);
+      --shadow-hub: 0 14px 32px rgba(109, 84, 246, 0.42);
+      --font-apple: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --font-display: Georgia, "Times New Roman", serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg-page);
+      color: var(--ink-body);
+      font-family: var(--font-apple);
+      letter-spacing: -0.011em;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      font-variant-numeric: lining-nums;
+    }
+
+    body {
+      background: var(--bg-page);
+      overflow-x: clip;
+      line-height: 1.5;
+    }
+
+    section[id] {
+      scroll-margin-top: 98px;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    .num-tabular {
+      font-variant-numeric: tabular-nums lining-nums;
+      font-feature-settings: "tnum" 1, "lnum" 1;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1206px;
+      margin: 0 auto;
+    }
+
+    /* Navigation */
+    .nav-wrap {
+      position: fixed;
+      top: 16px;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+
+    .nav-pill {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 822px;
+      min-height: 64px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-nav);
+      border-radius: 44px;
+      box-shadow: var(--shadow-nav);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 10px 16px;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-pill.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--ink-heading);
+      letter-spacing: -0.025em;
+      flex-shrink: 0;
+    }
+
+    .brand-tile {
+      width: 36px;
+      height: 36px;
+      border-radius: 14px;
+      background: var(--violet-brand);
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: var(--bg-toggle);
+      border-radius: 36px;
+      padding: 4px;
+      gap: 2px;
+    }
+
+    .nav-indicator {
+      position: absolute;
+      top: 4px;
+      left: 0;
+      height: 36px;
+      border-radius: 30px;
+      background: var(--violet-brand);
+      box-shadow: 0 4px 12px rgba(109, 84, 246, 0.24);
+      transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1), width 220ms cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .nav-link {
+      position: relative;
+      z-index: 1;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink-strong);
+      background: transparent;
+      transition: color 180ms ease, background-color 180ms ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .nav-link:not(.is-active):hover,
+    .nav-link:not(.is-active):focus-visible {
+      color: var(--violet-brand);
+      background: rgba(109, 84, 246, 0.11);
+      outline: none;
+    }
+
+    .nav-link.is-active,
+    .nav-link.is-active:hover,
+    .nav-link.is-active:focus-visible {
+      color: #ffffff;
+      background: transparent;
+      outline: none;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .nav-signin {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink-strong);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    .btn-primary-violet {
+      height: 46px;
+      padding: 0 20px;
+      border-radius: 16px;
+      background: var(--violet-btn);
+      color: #ffffff;
+      font-size: 15.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 120ms ease, box-shadow 180ms ease, background 180ms ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary-violet:hover {
+      box-shadow: 0 10px 24px rgba(111, 85, 235, 0.28);
+    }
+
+    .btn-primary-violet:active {
+      transform: scale(0.97);
+    }
+
+    /* Hero */
+    .hero {
+      width: 100%;
+      background: linear-gradient(180deg, #f3f3f6 0%, #f5f0f7 55%, #f6f5f8 100%);
+      padding: 160px 24px 80px;
+      text-align: center;
+    }
+
+    .hero-diagram {
+      position: relative;
+      width: 100%;
+      max-width: 980px;
+      height: 460px;
+      margin: 0 auto 24px;
+    }
+
+    .hero-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .hairline {
+      fill: none;
+      stroke: var(--line-hair);
+      stroke-width: 1.25;
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-diagram.is-drawn .hairline {
+      stroke-dashoffset: 0;
+    }
+
+    .hair-dot {
+      fill: var(--line-dot);
+      opacity: 0;
+      transition: opacity 260ms ease 620ms;
+    }
+
+    .hero-diagram.is-drawn .hair-dot {
+      opacity: 1;
+    }
+
+    .hero-hub {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 96px;
+      height: 96px;
+      margin-top: -48px;
+      margin-left: -48px;
+      border-radius: 26px;
+      background: var(--violet-brand);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 18px rgba(109, 84, 246, 0.2);
+      transform: scale(0.96);
+      opacity: 1;
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, box-shadow 400ms ease 120ms;
+      z-index: 3;
+    }
+
+    .hero-diagram.is-drawn .hero-hub {
+      transform: scale(1);
+      opacity: 1;
+      box-shadow: var(--shadow-hub);
+    }
+
+    .diag-node {
+      position: absolute;
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+      transition: opacity 500ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 2;
+    }
+
+    .hero-diagram.is-nodes .diag-node {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .diag-icon-sq {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 24px rgba(139, 124, 200, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+
+    .diag-photo {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      object-fit: cover;
+      object-position: center 20%;
+      border: 3px solid #ffffff;
+      box-shadow: 0 12px 26px rgba(139, 124, 200, 0.14);
+    }
+
+    /* Node positions around 980x460 */
+    .node-cal { top: 48px; left: 16%; transition-delay: 200ms; }
+    .node-photo-clinic { top: 170px; left: 6%; transition-delay: 260ms; }
+    .node-pin { bottom: 64px; left: 19%; transition-delay: 320ms; }
+    .node-photo-desk { bottom: 32px; left: 36%; transition-delay: 380ms; }
+
+    .node-sparkle { top: 48px; right: 16%; transition-delay: 260ms; }
+    .node-photo-salon { top: 158px; right: 6%; transition-delay: 320ms; }
+    .node-photo-car { bottom: 54px; right: 15%; transition-delay: 380ms; }
+    .node-qr { bottom: 26px; right: 35%; transition-delay: 440ms; }
+    .node-hour { top: 22px; left: 47%; transition-delay: 500ms; }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: 78px;
+      line-height: 81px;
+      font-weight: 600;
+      letter-spacing: -0.032em;
+      color: var(--ink-heading);
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .line-mask {
+      display: block;
+      overflow: hidden;
+    }
+
+    .line-inner {
+      display: block;
+      transform: translateY(105%);
+      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-title.is-visible .line-inner {
+      transform: translateY(0);
+    }
+
+    .hero-title.is-visible .line-mask:nth-child(2) .line-inner {
+      transition-delay: 100ms;
+    }
+
+    .hero-fade {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 550ms ease 300ms, transform 550ms cubic-bezier(0.22, 1, 0.36, 1) 300ms;
+    }
+
+    .hero-fade.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hero-sub {
+      font-size: 20px;
+      line-height: 31px;
+      font-weight: 400;
+      color: var(--ink-body);
+      max-width: 720px;
+      margin: 22px auto 0;
+    }
+
+    .hero-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      margin-top: 38px;
+      flex-wrap: wrap;
+    }
+
+    .btn-orange {
+      height: 46px;
+      padding: 0 22px;
+      border-radius: 16px;
+      background: var(--orange-btn);
+      color: #ffffff;
+      font-size: 15.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow-orange);
+      transition: transform 120ms ease, box-shadow 180ms ease;
+    }
+
+    .btn-orange .arrow-icon {
+      transition: transform 180ms ease;
+    }
+
+    .btn-orange:hover {
+      box-shadow: 0 14px 28px rgba(255, 87, 56, 0.38);
+    }
+
+    .btn-orange:hover .arrow-icon {
+      transform: translateX(3px);
+    }
+
+    .btn-orange:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      height: 46px;
+      padding: 0 22px;
+      border-radius: 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-btn);
+      color: var(--ink-strong);
+      font-size: 15.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 120ms ease, border-color 180ms ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: #c8c6d4;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    .hero-counters {
+      max-width: 720px;
+      margin: 38px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 48px;
+      flex-wrap: wrap;
+    }
+
+    .counter-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .counter-fig {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink-strong);
+      font-variant-numeric: tabular-nums lining-nums;
+      font-feature-settings: "tnum" 1, "lnum" 1;
+    }
+
+    .counter-lbl {
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--ink-counter);
+    }
+
+    /* Section Headings */
+    .sec-head {
+      text-align: center;
+    }
+
+    .sec-title {
+      font-family: var(--font-display);
+      font-size: 52px;
+      line-height: 56px;
+      font-weight: 600;
+      letter-spacing: -0.028em;
+      color: var(--ink-heading);
+    }
+
+    .sec-sub {
+      font-size: 20px;
+      line-height: 31px;
+      font-weight: 400;
+      color: var(--ink-body);
+      max-width: 720px;
+      margin: 22px auto 0;
+    }
+
+    /* Features */
+    .features-sec {
+      padding: 110px 24px 130px;
+    }
+
+    .features-grid-top {
+      margin-top: 64px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+    }
+
+    .features-grid-bottom {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px;
+    }
+
+    .feat-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 34px;
+      padding: 32px 30px;
+      box-shadow: var(--shadow-card);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 600ms ease, transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+      min-width: 0;
+    }
+
+    .feat-card.is-in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .feat-well {
+      height: 250px;
+      background: var(--bg-well);
+      border-radius: 24px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .feat-title {
+      margin-top: 34px;
+      font-family: var(--font-display);
+      font-size: 26px;
+      line-height: 31px;
+      font-weight: 600;
+      letter-spacing: -0.018em;
+      color: var(--ink-heading);
+    }
+
+    .feat-desc {
+      margin-top: 12px;
+      font-size: 20px;
+      line-height: 31px;
+      font-weight: 400;
+      color: var(--ink-body);
+    }
+
+    /* Mini Wait Time Report inside Feature 1 */
+    .mini-report {
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 20px;
+      padding: 16px 18px;
+    }
+
+    .mini-report-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .mini-report-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-heading);
+    }
+
+    .mini-toggle {
+      background: var(--bg-toggle);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-strong);
+      cursor: pointer;
+    }
+
+    .mini-bars {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 110px;
+      gap: 10px;
+      padding-top: 10px;
+    }
+
+    .mini-bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .mini-bar {
+      width: 100%;
+      border-radius: 6px;
+      transform-origin: bottom;
+      transform: scaleY(0);
+      transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms ease;
+    }
+
+    .feat-card.is-in .mini-bar {
+      transform: scaleY(1);
+    }
+
+    .mini-bar-lbl {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    /* Feature 2: Seamless Experience */
+    .ghost-bar {
+      width: 72%;
+      height: 12px;
+      border-radius: 99px;
+      background: #eceaf2;
+    }
+
+    .insight-pill {
+      margin: 18px 0;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 30px;
+      padding: 12px 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-heading);
+      box-shadow: 0 12px 28px rgba(139, 124, 200, 0.12);
+    }
+
+    /* Feature 3: Verified Digital Pass */
+    .qr-badge {
+      width: 86px;
+      height: 86px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, #f3f0ff, #e7e1ff);
+      border: 2px solid #ffffff;
+      display: grid;
+      place-items: center;
+      color: var(--violet-brand);
+      box-shadow: 0 16px 34px rgba(109, 84, 246, 0.22);
+      transform: rotate(-6deg);
+    }
+
+    /* Feature 4: Unified Local Desk */
+    .desk-well {
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 14px;
+    }
+
+    .desk-chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-body);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      cursor: pointer;
+    }
+
+    .chip.is-all {
+      background: var(--violet-chip);
+      color: #ffffff;
+      border-color: var(--violet-chip);
+    }
+
+    .desk-split {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .desk-row-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .desk-live-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    /* Feature 5: Instant Booking */
+    .instant-well {
+      position: relative;
+    }
+
+    .instant-hub {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      background: var(--violet-hub);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 12px 26px rgba(109, 84, 246, 0.25);
+      z-index: 2;
+    }
+
+    .instant-thumb {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      object-fit: cover;
+      object-position: center 20%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 8px 18px rgba(139, 124, 200, 0.16);
+    }
+
+    /* Categories Panel */
+    .panel-section {
+      padding: 0 24px;
+    }
+
+    .white-panel {
+      background: var(--bg-panel);
+      border-radius: 48px;
+      padding: 110px 80px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .layers-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: #fff0ed;
+      color: var(--orange-icon);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 22px;
+    }
+
+    .cat-tiles {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .cat-tile {
+      width: 136px;
+      height: 136px;
+      border-radius: 26px;
+      background: var(--bg-panel);
+      padding: 6px;
+      border: 1px solid var(--border-card);
+      box-shadow: 0 12px 28px rgba(144, 128, 198, 0.08);
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(1.04);
+      transition: opacity 500ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 200ms ease;
+    }
+
+    .cat-tiles.is-in .cat-tile {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .cat-tile.is-selected {
+      border: 4px solid var(--violet-ring);
+      padding: 3px;
+    }
+
+    .cat-tile img {
+      width: 100%;
+      height: 100%;
+      border-radius: 20px;
+      object-fit: cover;
+      object-position: center 20%;
+      transition: transform 200ms ease;
+    }
+
+    .cat-tile:hover img {
+      transform: scale(1.03);
+    }
+
+    .cat-selected-info {
+      margin-top: 58px;
+      text-align: center;
+    }
+
+    .cat-selected-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      line-height: 31px;
+      font-weight: 600;
+      letter-spacing: -0.018em;
+      color: var(--ink-heading);
+    }
+
+    .cat-selected-sub {
+      margin-top: 8px;
+      font-size: 20px;
+      line-height: 31px;
+      color: var(--ink-body);
+    }
+
+    .cat-explore-btn {
+      margin-top: 20px;
+      font-size: 20px;
+      font-weight: 600;
+      height: 50px;
+      padding: 0 26px;
+    }
+
+    /* Tutor Detail */
+    .tutor-detail {
+      margin-top: 84px;
+      display: grid;
+      grid-template-columns: 1.28fr 1fr;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .provider-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 26px;
+      padding: 26px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .provider-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .provider-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 18px;
+      object-fit: cover;
+      object-position: center 20%;
+      background: var(--avatar-bg);
+    }
+
+    .provider-name {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--ink-provider);
+    }
+
+    .provider-role {
+      font-size: 15px;
+      color: var(--ink-muted);
+    }
+
+    .provider-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .provider-row {
+      background: var(--bg-row);
+      border: 1px solid var(--line-row);
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 15px;
+    }
+
+    .provider-row-lbl {
+      color: var(--ink-muted);
+    }
+
+    .provider-row-val {
+      font-weight: 600;
+      color: var(--ink-strong);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .status-pills {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .status-pill {
+      padding: 7px 14px;
+      border-radius: 30px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .pill-upcoming { background: #f0edf9; color: #7964b4; }
+    .pill-progress { background: #e8f0ff; color: #4d82c6; }
+    .pill-completed { background: #edf5ec; color: #5a8f60; }
+
+    .detail-heading {
+      font-family: var(--font-display);
+      font-size: 26px;
+      line-height: 31px;
+      font-weight: 600;
+      letter-spacing: -0.018em;
+      color: var(--ink-heading);
+    }
+
+    .detail-copy {
+      margin-top: 14px;
+      font-size: 18px;
+      line-height: 28px;
+      color: var(--ink-detail);
+    }
+
+    .reduction-box {
+      margin-top: 22px;
+      background: var(--bg-toggle);
+      border-radius: 18px;
+      padding: 16px 20px;
+    }
+
+    .reduction-lbl {
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    .reduction-val {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--ink-heading);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    /* Wait Chart Panel */
+    .wait-panel {
+      margin-top: 104px;
+      padding: 72px;
+    }
+
+    .wait-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+
+    .chart-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 26px;
+      padding: 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .chart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .chart-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--ink-heading);
+    }
+
+    .chart-toggle {
+      background: var(--bg-toggle);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-strong);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .chart-area {
+      position: relative;
+      height: 220px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 6px 0;
+      background-image: linear-gradient(to bottom, var(--line-grid) 1px, transparent 1px);
+      background-size: 100% 44px;
+    }
+
+    .chart-col {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .chart-bar {
+      width: 100%;
+      border-radius: 6px;
+      transform-origin: bottom;
+      transform: scaleY(0);
+      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1), height 340ms ease;
+    }
+
+    .wait-panel.is-in .chart-bar {
+      transform: scaleY(1);
+    }
+
+    .chart-lbl {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .chart-lbl.is-peak {
+      color: var(--orange-label);
+      font-weight: 600;
+    }
+
+    .wait-pills {
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .wait-pill-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+    }
+
+    .badge-pill {
+      padding: 6px 14px;
+      border-radius: 30px;
+      font-size: 15px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 120ms ease;
+    }
+
+    .badge-pill:hover {
+      transform: translateY(-1px);
+    }
+
+    .badge-reviews { background: #fff0ed; color: #e5604a; }
+    .badge-book { background: #fff0ed; color: #e76a50; }
+    .badge-explore { background: #f0edf9; color: #7964b4; }
+
+    /* Reviews */
+    .reviews-sec {
+      padding: 120px 24px 140px;
+      text-align: center;
+    }
+
+    .reviews-grid {
+      margin-top: 26px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 36px;
+      align-items: start;
+      padding-top: 44px;
+    }
+
+    .quote-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 26px;
+      padding: 32px 28px;
+      box-shadow: var(--shadow-quote);
+      text-align: center;
+      position: relative;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 600ms ease, transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quote-card.is-in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .quote-card.is-center {
+      transform: translateY(-14px);
+    }
+
+    .quote-card.is-center.is-in {
+      transform: translateY(-38px);
+      box-shadow: 0 24px 48px rgba(109, 84, 246, 0.14);
+    }
+
+    .quote-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      object-fit: cover;
+      object-position: center 20%;
+      background: var(--avatar-bg);
+      margin: 0 auto 14px;
+    }
+
+    .quote-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink-heading);
+    }
+
+    .quote-role {
+      margin-top: 4px;
+      font-size: 15px;
+      color: var(--ink-muted);
+    }
+
+    .quote-stars {
+      margin: 14px auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--star);
+      font-size: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .quote-stars span {
+      color: var(--ink-strong);
+      margin-left: 6px;
+    }
+
+    .quote-text {
+      font-size: 18.5px;
+      line-height: 28px;
+      color: var(--ink-body);
+    }
+
+    .carousel-arrows {
+      margin-top: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .arrow-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      display: grid;
+      place-items: center;
+      color: var(--ink-strong);
+      box-shadow: 0 6px 16px rgba(139, 124, 200, 0.08);
+      transition: transform 150ms ease;
+    }
+
+    .arrow-circle:hover svg {
+      transform: translateX(2px);
+    }
+
+    .arrow-circle.prev:hover svg {
+      transform: translateX(-2px);
+    }
+
+    /* Closing Banner */
+    .closing-banner {
+      width: 100%;
+      background: linear-gradient(180deg, #28262e 0%, #6d54f6 38%, #cbbcf9 76%, #f5f4f8 100%);
+      padding: 96px 24px 64px;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .banner-title {
+      font-family: var(--font-display);
+      font-size: 52px;
+      line-height: 56px;
+      font-weight: 600;
+      letter-spacing: -0.028em;
+      color: #ffffff;
+    }
+
+    .banner-sub {
+      margin: 20px auto 0;
+      max-width: 680px;
+      font-size: 20px;
+      line-height: 31px;
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .banner-cta {
+      margin-top: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .btn-banner-glass {
+      height: 46px;
+      padding: 0 22px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 15.5px;
+      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .browser-frame {
+      width: 100%;
+      max-width: 1020px;
+      margin: 64px auto -24px;
+      background: var(--bezel);
+      border-radius: 18px;
+      padding: 10px 10px 0;
+      box-shadow: 0 30px 70px rgba(20, 20, 20, 0.32);
+      transform: translateY(40px);
+      transition: transform 200ms linear;
+    }
+
+    .browser-screen {
+      background: #f6f5f8;
+      border-radius: 10px 10px 0 0;
+      padding: 18px 24px 36px;
+      text-align: left;
+    }
+
+    .browser-topbar {
+      background: #ffffff;
+      border-radius: 30px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-strong);
+      border: 1px solid var(--border-nav);
+      gap: 8px;
+    }
+
+    .browser-mini-hub {
+      margin: 24px auto 12px;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--violet-brand);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+    }
+
+    .browser-hero-title {
+      text-align: center;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--ink-heading);
+    }
+
+    .browser-counters {
+      margin: 12px auto 22px;
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      font-size: 12px;
+      color: var(--ink-counter);
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .browser-counters strong {
+      color: var(--ink-strong);
+    }
+
+    .browser-dash-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+    }
+
+    .dash-card {
+      background: #ffffff;
+      border: 1px solid var(--border-card);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .dash-stats {
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .dash-stats strong {
+      color: var(--ink-heading);
+    }
+
+    .dash-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-top: 1px solid var(--line-row);
+      font-size: 13px;
+      gap: 8px;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    .dash-status {
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: #edf5ec;
+      color: #5a8f60;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    /* Footer */
+    .footer {
+      background: var(--bg-footer);
+      padding: 88px 24px 56px;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr 1fr 1fr 1fr;
+      gap: 36px;
+    }
+
+    .footer-desc {
+      margin-top: 16px;
+      font-size: 15px;
+      line-height: 26px;
+      color: var(--ink-muted);
+      max-width: 300px;
+    }
+
+    .footer-col-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-heading);
+      margin-bottom: 14px;
+    }
+
+    .footer-links {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 15px;
+      line-height: 26px;
+      color: var(--ink-muted);
+    }
+
+    .footer-links a:hover {
+      color: var(--ink-heading);
+    }
+
+    .footer-bottom {
+      margin-top: 96px;
+      text-align: center;
+      font-size: 17px;
+      color: var(--ink-muted);
+    }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .container {
+        padding-left: 32px;
+        padding-right: 32px;
+      }
+      .features-grid-top {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cat-tile {
+        width: 104px;
+        height: 104px;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .container {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+      .nav-pill {
+        flex-wrap: wrap;
+        border-radius: 26px;
+        padding: 12px 14px;
+      }
+      .brand {
+        font-size: 20px;
+      }
+      .nav-actions {
+        gap: 10px;
+      }
+      .nav-signin {
+        font-size: 14px;
+      }
+      .btn-primary-violet {
+        height: 40px;
+        padding: 0 14px;
+        font-size: 14px;
+      }
+      .nav-links {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+        margin-top: 6px;
+      }
+      .nav-link {
+        padding: 0 10px;
+        font-size: 13.5px;
+        height: 32px;
+      }
+      .nav-indicator {
+        height: 32px;
+      }
+      .hero {
+        padding-top: 190px;
+      }
+      .hero-diagram {
+        height: 360px;
+      }
+      .hero-title {
+        font-size: 46px;
+        line-height: 50px;
+        letter-spacing: -0.028em;
+      }
+      .sec-title, .banner-title {
+        font-size: 36px;
+        line-height: 40px;
+      }
+      .hero-sub, .sec-sub, .feat-desc, .banner-sub {
+        font-size: 17px;
+        line-height: 27px;
+      }
+      .features-grid-top,
+      .features-grid-bottom,
+      .tutor-detail,
+      .wait-grid,
+      .reviews-grid,
+      .browser-dash-grid,
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+      .desk-split {
+        grid-template-columns: 1fr;
+      }
+      .quote-card.is-center,
+      .quote-card.is-center.is-in {
+        transform: translateY(0);
+      }
+      .cat-tile {
+        width: 92px;
+        height: 92px;
+      }
+      .white-panel, .wait-panel {
+        border-radius: 32px;
+        padding: 56px 24px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .hero-diagram {
+        height: 310px;
+      }
+      .hero-hub {
+        width: 78px;
+        height: 78px;
+        margin-top: -39px;
+        margin-left: -39px;
+        border-radius: 22px;
+      }
+      .diag-icon-sq {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+      }
+      .diag-photo {
+        width: 52px;
+        height: 52px;
+        border-radius: 15px;
+      }
+      .node-cal { top: 28px; left: 8%; }
+      .node-hour { top: 14px; left: 50%; margin-left: -23px; }
+      .node-sparkle { top: 28px; right: 8%; }
+      .node-photo-clinic { top: 118px; left: 3%; }
+      .node-photo-salon { top: 112px; right: 3%; }
+      .node-pin { bottom: 52px; left: 6%; }
+      .node-photo-desk { bottom: 10px; left: 28%; }
+      .node-qr { bottom: 10px; right: 27%; }
+      .node-photo-car { bottom: 54px; right: 4%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 150ms !important;
+        transition-delay: 0ms !important;
+      }
+      .nav-pill, .diag-node, .hero-hub, .hero-fade, .feat-card, .cat-tile, .quote-card {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+      .hairline {
+        stroke-dashoffset: 0 !important;
+      }
+      .hair-dot {
+        opacity: 1 !important;
+      }
+      .line-inner {
+        transform: none !important;
+      }
+      .mini-bar, .chart-bar {
+        transform: scaleY(1) !important;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}?v=1">
+</head>
+<body class="pm-app" data-role="guest" data-page="index" data-user-role="{{ current_user.role if current_user else 'guest' }}">
+
+  <!-- Navigation -->
+  <header class="nav-wrap">
+    <nav class="nav-pill" id="navPill" aria-label="Primary">
+      <a href="#home" class="brand" aria-label="SlotNow Home">
+        <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" style="height:30px;width:auto;display:block;object-fit:contain;" />
+      </a>
+
+      <div class="nav-links" id="navLinks">
+        <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
+        <a href="#home" class="nav-link is-active" data-section="home">Home</a>
+        <a href="#features" class="nav-link" data-section="features">Features</a>
+        <a href="#categories" class="nav-link" data-section="categories">Categories</a>
+        <a href="#reviews" class="nav-link" data-section="reviews">Reviews</a>
+      </div>
+
+      <div class="nav-actions">
+        <a href="{{ url_for('login') }}" class="nav-signin">Sign In</a>
+        <a href="{{ url_for('register', src='landing_nav') }}" class="btn-primary-violet">Get Started</a>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero" id="home">
+    <div class="hero-diagram" id="heroDiagram">
+      <svg class="hero-svg" viewBox="0 0 980 460" preserveAspectRatio="none" aria-hidden="true">
+        <path class="hairline" d="M185,76 C310,76 350,230 442,230" />
+        <path class="hairline" d="M122,202 C260,202 330,230 442,230" />
+        <path class="hairline" d="M215,368 C330,368 360,230 442,230" />
+        <path class="hairline" d="M795,76 C670,76 630,230 538,230" />
+        <path class="hairline" d="M858,190 C720,190 650,230 538,230" />
+        <path class="hairline" d="M770,368 C650,368 620,230 538,230" />
+        <circle class="hair-dot" cx="438" cy="230" r="3.5" />
+        <circle class="hair-dot" cx="542" cy="230" r="3.5" />
+      </svg>
+
+      <!-- Left nodes -->
+      <div class="diag-node node-cal">
+        <div class="diag-icon-sq" style="background:#fff0ed; color:#7c63e9;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="17" rx="3" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="diag-node node-photo-clinic">
+        <img class="diag-photo" data-img="0" src="{{ url_for('static', filename='images/landing/0.jpg') }}" alt="Clinic receptionist in a white coat" />
+      </div>
+
+      <div class="diag-node node-pin">
+        <div class="diag-icon-sq" style="background:#f0edf9; color:#7c63e9;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-6-5.5-6-10a6 6 0 1 1 12 0c0 4.5-6 10-6 10z" />
+            <circle cx="12" cy="11" r="2.2" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="diag-node node-photo-desk">
+        <img class="diag-photo" data-img="0" src="{{ url_for('static', filename='images/landing/1.jpg') }}" alt="Woman seated at a desk before a laptop" />
+      </div>
+
+      <!-- Center hub -->
+      <div class="hero-hub" style="background:#ffffff;border:1.5px solid #e8e8ed;">
+        <img src="{{ url_for('static', filename='images/brand/slotnow-symbol.png') }}?v=3" alt="SlotNow" style="width:54px;height:54px;object-fit:contain;display:block;" />
+      </div>
+
+      <!-- Right & Top nodes -->
+      <div class="diag-node node-hour">
+        <div class="diag-icon-sq" style="background:#fff0ed; color:#ff6747;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 3h12M6 21h12M7 3v4l5 5-5 5v4M17 3v4l-5 5 5 5v4" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="diag-node node-sparkle">
+        <div class="diag-icon-sq" style="background:#fff0ed; color:#ff6747;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9z" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="diag-node node-photo-salon">
+        <img class="diag-photo" data-img="0" src="{{ url_for('static', filename='images/landing/2.jpg') }}" alt="Barbershop chair glowing with warm amber light" />
+      </div>
+
+      <div class="diag-node node-photo-car">
+        <img class="diag-photo" data-img="0" src="{{ url_for('static', filename='images/landing/3.jpg') }}" alt="Dark sports car under cool blue studio lighting" />
+      </div>
+
+      <div class="diag-node node-qr">
+        <div class="diag-icon-sq" style="background:#f0edf9; color:#7c63e9;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="6" height="6" rx="1" />
+            <rect x="14" y="4" width="6" height="6" rx="1" />
+            <rect x="4" y="14" width="6" height="6" rx="1" />
+            <path d="M14 14h2v2h-2zM18 14h2v6h-6v-2" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <h1 class="hero-title" id="heroTitle">
+      <span class="line-mask"><span class="line-inner">All-in-one service</span></span>
+      <span class="line-mask"><span class="line-inner">booking platform</span></span>
+    </h1>
+
+    <div class="hero-fade" id="heroFade">
+      <p class="hero-sub">
+        SlotNow gives you complete control over local appointments — discover nearby providers, choose quiet time slots, and track live queue tokens in real time.
+      </p>
+
+      <div class="hero-cta">
+        <a href="{{ url_for('login', next='/booking') }}" class="btn-orange">
+          Book your first slot
+          <svg class="arrow-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="13 6 19 12 13 18" />
+          </svg>
+        </a>
+        <a href="{{ url_for('login', next='/services') }}" class="btn-secondary">Sign in to explore {{ network_stats.total_centers if network_stats else 167 }} providers</a>
+      </div>
+
+      <div class="hero-counters">
+        <div class="counter-item"><span class="counter-fig num-tabular">{{ network_stats.total_centers if network_stats else 167 }}</span><span class="counter-lbl">live centers</span></div>
+        <div class="counter-item"><span class="counter-fig num-tabular">~{{ network_stats.avg_wait_mins if network_stats else 36 }}m</span><span class="counter-lbl">avg wait</span></div>
+        <div class="counter-item"><span class="counter-fig num-tabular">{{ network_stats.total_specialists if network_stats else 331 }}</span><span class="counter-lbl">open specialists</span></div>
+        <div class="counter-item"><span class="counter-fig num-tabular">{{ network_stats.total_cities if network_stats else 159 }}</span><span class="counter-lbl">cities</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features-sec" id="features">
+    <div class="container">
+      <div class="sec-head">
+        <h2 class="sec-title">Built for everyone</h2>
+        <p class="sec-sub">
+          Whether you are booking an express OPD consultation or running a multi-chair salon, SlotNow turns unpredictable queues into calm, transparent schedules.
+        </p>
+      </div>
+
+      <div class="features-grid-top">
+        <!-- Card 1 -->
+        <article class="feat-card" data-reveal>
+          <div class="feat-well">
+            <div class="mini-report">
+              <div class="mini-report-head">
+                <span class="mini-report-title">Wait Time Report</span>
+                <button type="button" class="mini-toggle" id="miniWaitToggle">Weekdays</button>
+              </div>
+              <div class="mini-bars" id="miniWaitBars">
+                <div class="mini-bar-col"><div class="mini-bar" style="height:44%; background:var(--violet-bar); transition-delay:0ms;"></div><span class="mini-bar-lbl">9a</span></div>
+                <div class="mini-bar-col"><div class="mini-bar" style="height:64%; background:var(--violet-bar-mid); transition-delay:50ms;"></div><span class="mini-bar-lbl">11a</span></div>
+                <div class="mini-bar-col"><div class="mini-bar" style="height:52%; background:var(--violet-bar); transition-delay:100ms;"></div><span class="mini-bar-lbl">1p</span></div>
+                <div class="mini-bar-col"><div class="mini-bar" style="height:72%; background:var(--violet-bar-mid); transition-delay:150ms;"></div><span class="mini-bar-lbl">3p</span></div>
+                <div class="mini-bar-col"><div class="mini-bar" style="height:92%; background:var(--orange-btn); transition-delay:250ms;"></div><span class="mini-bar-lbl" style="color:var(--orange-label); font-weight:600;">5p</span></div>
+                <div class="mini-bar-col"><div class="mini-bar" style="height:48%; background:var(--violet-bar); transition-delay:200ms;"></div><span class="mini-bar-lbl">7p</span></div>
+              </div>
+            </div>
+          </div>
+          <h3 class="feat-title">Smart Wait Reports</h3>
+          <p class="feat-desc">Compare weekday vs weekend crowd spikes to grab the fastest open slots near you.</p>
+        </article>
+
+        <!-- Card 2 -->
+        <article class="feat-card" data-reveal style="transition-delay:80ms;">
+          <div class="feat-well">
+            <div class="ghost-bar"></div>
+            <a href="#wait-report" class="insight-pill">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff6747" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9z" />
+              </svg>
+              Access Live Wait Insights
+            </a>
+            <div class="ghost-bar" style="width:54%;"></div>
+          </div>
+          <h3 class="feat-title">Seamless Experience</h3>
+          <p class="feat-desc">Switch cleanly between discovery, slot picking, live tokens, and Google Calendar sync.</p>
+        </article>
+
+        <!-- Card 3 -->
+        <article class="feat-card" data-reveal style="transition-delay:160ms;">
+          <div class="feat-well">
+            <div class="qr-badge">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="6" height="6" rx="1" />
+                <rect x="14" y="4" width="6" height="6" rx="1" />
+                <rect x="4" y="14" width="6" height="6" rx="1" />
+                <path d="M14 14h2v2h-2zM18 14h2v6h-6v-2" />
+              </svg>
+            </div>
+          </div>
+          <h3 class="feat-title">Verified Digital Pass</h3>
+          <p class="feat-desc">Walk in with a live digital queue token that checks you in smoothly at the front desk.</p>
+        </article>
+      </div>
+
+      <div class="features-grid-bottom">
+        <!-- Card 4 -->
+        <article class="feat-card" data-reveal>
+          <div class="feat-well desk-well">
+            <div class="desk-chips" id="deskChips">
+              <button type="button" class="chip is-all" data-desk="All" data-name="Bhati Hospital and Trauma Centre" data-sub="OPD &amp; Diagnostics" data-wait="~38m">All</button>
+              <button type="button" class="chip" data-desk="Clinics" data-name="Amit X-Ray &amp; Diagnostics Center" data-sub="Pathology &amp; Scans" data-wait="~23m">Clinics</button>
+              <button type="button" class="chip" data-desk="Salons" data-name="Super Salon &amp; Grooming Studio" data-sub="Haircuts &amp; Styling" data-wait="~51m">Salons</button>
+              <button type="button" class="chip" data-desk="Auto" data-name="AutoCare Express Garage" data-sub="Service &amp; Wash" data-wait="~30m">Auto</button>
+            </div>
+            <div class="desk-split">
+              <div class="desk-row-card">
+                <div>
+                  <div id="deskCenterName" style="font-size:14px; font-weight:600; color:var(--ink-heading);">Bhati Hospital and Trauma Centre</div>
+                  <div id="deskCenterSub" style="font-size:12px; color:var(--ink-muted); margin-top:4px;">OPD &amp; Diagnostics</div>
+                </div>
+                <span id="deskCenterWait" class="num-tabular" style="font-size:14px; font-weight:600; color:var(--violet-brand);">~38m</span>
+              </div>
+              <div class="desk-live-card">
+                <span style="font-size:11px; font-weight:600; letter-spacing:0.6px; color:var(--ink-muted);">LIVE NETWORK</span>
+                <span class="num-tabular" style="font-size:20px; font-weight:700; color:var(--ink-heading);">{{ network_stats.total_centers if network_stats else 167 }} Centers</span>
+              </div>
+            </div>
+          </div>
+          <h3 class="feat-title">Unified Local Desk</h3>
+          <p class="feat-desc">Keep clinics, salons, tutors, and auto garages organised inside one clean dashboard.</p>
+        </article>
+
+        <!-- Card 5 -->
+        <article class="feat-card" data-reveal style="transition-delay:80ms;">
+          <div class="feat-well instant-well">
+            <div class="instant-hub">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="17" rx="3" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <polyline points="9 13 11 15 15 11" />
+              </svg>
+            </div>
+            <img class="instant-thumb" data-img="1" src="{{ url_for('static', filename='images/landing/4.jpg') }}" alt="Doctor" style="top:28px; left:22%;" />
+            <img class="instant-thumb" data-img="1" src="{{ url_for('static', filename='images/landing/5.jpg') }}" alt="Salon" style="top:24px; right:22%;" />
+            <img class="instant-thumb" data-img="1" src="{{ url_for('static', filename='images/landing/6.jpg') }}" alt="Tutor" style="bottom:28px; left:18%;" />
+            <img class="instant-thumb" data-img="1" src="{{ url_for('static', filename='images/landing/7.jpg') }}" alt="Consulting" style="bottom:24px; right:18%;" />
+            <img class="instant-thumb" data-img="1" src="{{ url_for('static', filename='images/landing/8.jpg') }}" alt="Gym" style="top:50%; right:10%; transform:translateY(-50%);" />
+          </div>
+          <h3 class="feat-title">Instant Booking</h3>
+          <p class="feat-desc">Reserve the exact chair, doctor, or bay you need in seconds without phone tag.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Categories -->
+  <section class="panel-section" id="categories">
+    <div class="container">
+      <div class="white-panel">
+        <div class="sec-head">
+          <div class="layers-badge">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 3 3 8 12 13 21 8 12 3" />
+              <polyline points="3 12 12 17 21 12" />
+              <polyline points="3 16 12 21 21 16" />
+            </svg>
+          </div>
+          <h2 class="sec-title">Book any service<br />in seconds</h2>
+          <p class="sec-sub">
+            Select a local category to inspect wait times, specialist availability, and open appointment slots.
+          </p>
+        </div>
+
+        <div class="cat-tiles" id="catTiles" data-reveal>
+          <button type="button" class="cat-tile" data-cat="Clinic" data-slug="healthcare" data-sub="OPD &amp; diagnostic centers." style="transition-delay:0ms;">
+            <img data-img="1" src="{{ url_for('static', filename='images/landing/9.jpg') }}" alt="Smiling female doctor in a white coat with stethoscope" />
+          </button>
+          <button type="button" class="cat-tile" data-cat="Salon" data-slug="salon" data-sub="Haircuts, styling &amp; grooming." style="transition-delay:60ms;">
+            <img data-img="1" src="{{ url_for('static', filename='images/landing/10.jpg') }}" alt="Barber cutting a client's hair under warm amber lights" />
+          </button>
+          <button type="button" class="cat-tile is-selected" data-cat="Tutor" data-slug="tutor" data-sub="Home &amp; batch tutoring." style="transition-delay:180ms;">
+            <img data-img="1" src="{{ url_for('static', filename='images/landing/11.jpg') }}" alt="Laptop open on a wooden desk beside papers and brass lamp" />
+          </button>
+          <button type="button" class="cat-tile" data-cat="Consulting" data-slug="consultant" data-sub="Legal, tax &amp; advisory desks." style="transition-delay:120ms;">
+            <img data-img="1" src="{{ url_for('static', filename='images/landing/12.jpg') }}" alt="Two professionals reviewing printed plans across a meeting table" />
+          </button>
+          <button type="button" class="cat-tile" data-cat="Fitness" data-slug="coach" data-sub="Personal trainers &amp; gym bays." style="transition-delay:240ms;">
+            <img data-img="1" src="{{ url_for('static', filename='images/landing/13.jpg') }}" alt="Dim industrial gym with dumbbells and weight bench" />
+          </button>
+        </div>
+
+        <div class="cat-selected-info">
+          <div class="cat-selected-title" id="catTitle">Tutor</div>
+          <div class="cat-selected-sub" id="catSub">Home &amp; batch tutoring.</div>
+          <a href="{{ url_for('login', next='/services?category=tutor') }}" class="btn-secondary cat-explore-btn" id="catExploreBtn">Explore Tutor →</a>
+        </div>
+
+        <!-- Tutor Detail -->
+        <div class="tutor-detail">
+          <div class="provider-card">
+            <div class="provider-head">
+              <img class="provider-avatar" data-img="2" src="{{ url_for('static', filename='images/landing/14.jpg') }}" alt="Suresh Kumar headshot" />
+              <div>
+                <div class="provider-name">Suresh Kumar</div>
+                <div class="provider-role">Tutor</div>
+              </div>
+            </div>
+            <div class="provider-rows">
+              <div class="provider-row">
+                <span class="provider-row-lbl">Next Available</span>
+                <span class="provider-row-val num-tabular">Today · 4:30 PM</span>
+              </div>
+              <div class="provider-row">
+                <span class="provider-row-lbl">Avg. Wait Time</span>
+                <span class="provider-row-val num-tabular">~25 mins</span>
+              </div>
+              <div class="provider-row">
+                <span class="provider-row-lbl">Booking Mode</span>
+                <span class="provider-row-val">Walk-in / Online</span>
+              </div>
+              <div class="provider-row">
+                <span class="provider-row-lbl">Location</span>
+                <span class="provider-row-val">Indore, MP</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="status-pills">
+              <span class="status-pill pill-upcoming">Upcoming</span>
+              <span class="status-pill pill-progress">In Progress</span>
+              <span class="status-pill pill-completed">Completed</span>
+            </div>
+            <h3 class="detail-heading">Transparent waiting, every time</h3>
+            <p class="detail-copy">
+              Stop guessing how long the waiting room will take. SlotNow shows you real-time queue movement, average consultation delays, and verified doctor availability across trusted local clinics and diagnostic centers in your city.
+            </p>
+            <div class="reduction-box">
+              <div class="reduction-lbl">Average Wait Reduction</div>
+              <div class="reduction-val num-tabular">Save 40% time at the front desk</div>
+            </div>
+            <a href="{{ url_for('login', next='/services?category=healthcare') }}" class="btn-secondary" style="margin-top:22px;">Explore Clinic →</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wait Chart Panel -->
+      <div class="white-panel wait-panel" id="wait-report" data-reveal>
+        <div class="wait-grid">
+          <div class="chart-card">
+            <div class="chart-head">
+              <span class="chart-title">Wait Time Report</span>
+              <button type="button" class="chart-toggle" id="mainWaitToggle">‹ Weekdays ›</button>
+            </div>
+            <div class="chart-area" id="mainWaitBars">
+              <div class="chart-col"><div class="chart-bar" style="height:42%; background:var(--violet-bar);"></div><span class="chart-lbl">9a</span></div>
+              <div class="chart-col"><div class="chart-bar" style="height:60%; background:var(--violet-bar-mid);"></div><span class="chart-lbl">11a</span></div>
+              <div class="chart-col"><div class="chart-bar" style="height:48%; background:var(--violet-bar);"></div><span class="chart-lbl">1p</span></div>
+              <div class="chart-col"><div class="chart-bar" style="height:70%; background:var(--violet-bar-dark);"></div><span class="chart-lbl">3p</span></div>
+              <div class="chart-col"><div class="chart-bar" style="height:94%; background:var(--orange-btn);"></div><span class="chart-lbl is-peak">5p</span></div>
+              <div class="chart-col"><div class="chart-bar" style="height:66%; background:var(--violet-bar-mid);"></div><span class="chart-lbl">6p</span></div>
+              <div class="chart-col"><div class="chart-bar" style="height:44%; background:var(--violet-bar);"></div><span class="chart-lbl">7p</span></div>
+            </div>
+          </div>
+
+          <div>
+            <h2 class="sec-title">Wait Time Report</h2>
+            <p class="sec-sub" style="margin-left:0;">
+              Compare weekday versus weekend crowd spikes to grab the fastest open slots near you. Spot the quietest hour before you leave home and skip the lobby rush entirely.
+            </p>
+            <div class="wait-pills">
+              <div class="wait-pill-row">
+                <a href="#reviews" class="badge-pill badge-reviews">Reviews</a>
+                <span style="color:var(--ink-body);">See what local patients say</span>
+              </div>
+              <div class="wait-pill-row">
+                <a href="{{ url_for('login', next='/booking') }}" class="badge-pill badge-book">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6d54f6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="17" rx="3" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                  </svg>
+                  Book Now
+                </a>
+                <span style="color:var(--ink-body);">Reserve your slot</span>
+              </div>
+              <div class="wait-pill-row">
+                <a href="{{ url_for('login', next='/services') }}" class="badge-pill badge-explore">Explore</a>
+                <span style="color:var(--ink-body);">Browse {{ network_stats.total_centers if network_stats else 167 }} live centers</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reviews -->
+  <section class="reviews-sec" id="reviews">
+    <div class="container">
+      <div class="sec-head">
+        <h2 class="sec-title">Words of Appreciation</h2>
+        <p class="sec-sub">
+          Trusted by everyday customers skipping waiting rooms and service partners running calmer desks.
+        </p>
+      </div>
+
+      <div class="reviews-grid" id="reviewsGrid">
+        <article class="quote-card" data-reveal>
+          <img class="quote-avatar" data-img="3" src="{{ url_for('static', filename='images/landing/15.jpg') }}" alt="Rohan Verma" />
+          <div class="quote-name">Rohan Verma</div>
+          <div class="quote-role">Clinic &amp; Auto Partner · Bengaluru</div>
+          <div class="quote-stars">★★★★★ <span class="num-tabular">5.0</span></div>
+          <p class="quote-text">"Managing walk-in tokens, scheduled bookings, and our team's daily schedule from one dashboard keeps our lobby calm and predictable."</p>
+        </article>
+
+        <article class="quote-card is-center" data-reveal style="transition-delay:150ms; transition-duration:700ms;">
+          <img class="quote-avatar" data-img="3" src="{{ url_for('static', filename='images/landing/16.jpg') }}" alt="Aarav Sharma" />
+          <div class="quote-name">Aarav Sharma</div>
+          <div class="quote-role">Patient · Meerut</div>
+          <div class="quote-stars">★★★★★ <span class="num-tabular">5.0</span></div>
+          <p class="quote-text">"Walked straight in for my OPD consultation with zero waiting room chaos. Knowing the exact serving token saved me nearly 45 minutes."</p>
+        </article>
+
+        <article class="quote-card" data-reveal>
+          <img class="quote-avatar" data-img="3" src="{{ url_for('static', filename='images/landing/17.jpg') }}" alt="Meera Nair" />
+          <div class="quote-name">Meera Nair</div>
+          <div class="quote-role">Salon Customer · Ghaziabad</div>
+          <div class="quote-stars">★★★★★ <span class="num-tabular">5.0</span></div>
+          <p class="quote-text">"Weekend salon slots used to mean guessing wait times. With SlotNow I pick a quieter morning window and check in directly from my phone."</p>
+        </article>
+      </div>
+
+      <div class="carousel-arrows">
+        <button type="button" class="arrow-circle prev" id="reviewsPrevBtn" aria-label="Previous review">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <button type="button" class="arrow-circle next" id="reviewsNextBtn" aria-label="Next review">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Closing Banner -->
+  <section class="closing-banner">
+    <div class="container">
+      <h2 class="banner-title">Skip the waiting room</h2>
+      <p class="banner-sub">
+        Check live chair availability, reserve your exact time slot, and walk straight to your appointment.
+      </p>
+      <div class="banner-cta">
+        <a href="{{ url_for('login', next='/booking') }}" class="btn-primary-violet">Book your slot</a>
+        <a href="#categories" class="btn-banner-glass">Explore categories</a>
+      </div>
+
+      <div class="browser-frame" id="browserFrame">
+        <div class="browser-screen">
+          <div class="browser-topbar">
+            <strong>SlotNow</strong>
+            <span>Home &nbsp; Features &nbsp; Categories &nbsp; Reviews</span>
+            <span style="color:var(--violet-brand);">Get Started</span>
+          </div>
+
+          <div class="browser-mini-hub">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="17" rx="3" />
+              <polyline points="9 13 11 15 15 11" />
+            </svg>
+          </div>
+          <div class="browser-hero-title">All-in-one service booking platform</div>
+          <div class="browser-counters">
+            <span><strong>{{ network_stats.total_centers if network_stats else 167 }}</strong> live centers</span>
+            <span><strong>~{{ network_stats.avg_wait_mins if network_stats else 36 }}m</strong> avg wait</span>
+            <span><strong>{{ network_stats.total_specialists if network_stats else 331 }}</strong> open specialists</span>
+            <span><strong>{{ network_stats.total_cities if network_stats else 159 }}</strong> cities</span>
+          </div>
+
+          <div class="browser-dash-grid">
+            <div class="dash-card">
+              <div class="dash-stats">
+                <span>Total <strong>18</strong></span>
+                <span>Upcoming <strong>12</strong></span>
+                <span>In Progress <strong>4</strong></span>
+                <span>Completed <strong>22</strong></span>
+              </div>
+              <div class="dash-row"><span>Walk-in Appointment</span><span>Today, 10:15 AM</span><span class="dash-status">Confirmed</span></div>
+              <div class="dash-row"><span>Haircut &amp; Styling</span><span>Tomorrow, 2:00 PM</span><span class="dash-status">Confirmed</span></div>
+              <div class="dash-row"><span>Engine Diagnostics</span><span>Fri, 4:30 PM</span><span class="dash-status">Confirmed</span></div>
+              <div class="dash-row"><span>Tutoring Session</span><span>Sat, 11:00 AM</span><span class="dash-status">Confirmed</span></div>
+            </div>
+
+            <div class="dash-card">
+              <div style="font-size:14px; font-weight:600; color:var(--ink-heading); margin-bottom:10px;">Live desk metrics</div>
+              <div class="dash-row"><span>Avg. wait time</span><strong>~{{ network_stats.avg_wait_mins if network_stats else 36 }}m</strong></div>
+              <div class="dash-row"><span>Active tokens</span><strong>48</strong></div>
+              <div class="dash-row"><span>Bookings today</span><strong>126</strong></div>
+              <div class="dash-row"><span>Response time</span><strong>&lt; 2m</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer" id="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="#home" class="brand" aria-label="SlotNow">
+            <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" style="height:30px;width:auto;display:block;object-fit:contain;" />
+          </a>
+          <p class="footer-desc">
+            Local discovery, transparent wait times, and seamless slot booking — all in one calm, unified platform.
+          </p>
+        </div>
+
+        <div>
+          <div class="footer-col-title">Platform</div>
+          <ul class="footer-links">
+            <li><a href="#home">Home</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#categories">Categories</a></li>
+            <li><a href="#reviews">Reviews</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="footer-col-title">Company</div>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('login') }}">Sign In</a></li>
+            <li><a href="{{ url_for('register', src='footer') }}">Create Account</a></li>
+            <li><a href="{{ url_for('vendor_onboard') }}">List Your Business</a></li>
+            <li><a href="#features">How It Works</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="footer-col-title">Support</div>
+          <ul class="footer-links">
+            <li><a href="#categories">Categories</a></li>
+            <li><a href="#wait-report">Wait Reports</a></li>
+            <li><a href="#reviews">Testimonials</a></li>
+            <li><a href="{{ url_for('login', next='/booking') }}">Book Slot</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="footer-col-title">Legal</div>
+          <ul class="footer-links">
+            <li><a href="#home">Overview</a></li>
+            <li><a href="#features">Security</a></li>
+            <li><a href="#categories">Transparency</a></li>
+            <li><a href="#reviews">Trust Score</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">Made with love by GoLive{% if demo_mode %} &nbsp; <span class="pm-demo-badge">College demo project · Dummy data</span>{% endif %}</div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Load sequence
+      const navPill = document.getElementById('navPill');
+      const heroDiagram = document.getElementById('heroDiagram');
+      const heroTitle = document.getElementById('heroTitle');
+      const heroFade = document.getElementById('heroFade');
+
+      requestAnimationFrame(() => {
+        if (navPill) navPill.classList.add('is-visible');
+        if (heroDiagram) {
+          setTimeout(() => heroDiagram.classList.add('is-nodes'), reduced ? 0 : 120);
+          setTimeout(() => heroDiagram.classList.add('is-drawn'), reduced ? 0 : 220);
+        }
+        if (heroTitle) setTimeout(() => heroTitle.classList.add('is-visible'), reduced ? 0 : 180);
+        if (heroFade) setTimeout(() => heroFade.classList.add('is-visible'), reduced ? 0 : 280);
+      });
+
+      // Sliding nav indicator + click + scroll-spy (keeps active highlight persistent & crisp across Home, Features, Categories, Reviews)
+      const navLinksWrap = document.getElementById('navLinks');
+      const navIndicator = document.getElementById('navIndicator');
+      const navLinks = Array.from(document.querySelectorAll('.nav-link'));
+      const sectionOrder = ['home', 'features', 'categories', 'reviews'];
+      let clickLockUntil = 0;
+
+      function moveIndicator(el) {
+        if (!navIndicator || !el) return;
+        navIndicator.style.width = Math.round(el.offsetWidth) + 'px';
+        navIndicator.style.transform = `translate3d(${Math.round(el.offsetLeft)}px, 0, 0)`;
+      }
+
+      function setActiveSection(secId) {
+        const target = navLinks.find((l) => l.getAttribute('data-section') === secId) || navLinks[0];
+        if (!target) return;
+        navLinks.forEach((l) => {
+          const isMatch = l === target;
+          l.classList.toggle('is-active', isMatch);
+          if (isMatch) l.setAttribute('aria-current', 'page');
+          else l.removeAttribute('aria-current');
+        });
+        moveIndicator(target);
+      }
+
+      const activeLink = document.querySelector('.nav-link.is-active') || navLinks[0];
+      if (activeLink) {
+        requestAnimationFrame(() => moveIndicator(activeLink));
+      }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          const current = document.querySelector('.nav-link.is-active') || navLinks[0];
+          if (current) moveIndicator(current);
+        });
+      }
+
+      window.addEventListener('resize', () => {
+        const current = document.querySelector('.nav-link.is-active') || navLinks[0];
+        if (current) moveIndicator(current);
+      });
+
+      navLinks.forEach((link) => {
+        link.addEventListener('click', (e) => {
+          const secId = link.getAttribute('data-section');
+          const sectionEl = secId ? document.getElementById(secId) : null;
+          setActiveSection(secId);
+          clickLockUntil = Date.now() + 900;
+          if (sectionEl) {
+            e.preventDefault();
+            const topOffset = secId === 'home' ? 0 : Math.max(0, sectionEl.getBoundingClientRect().top + window.scrollY - 94);
+            window.scrollTo({ top: topOffset, behavior: reduced ? 'auto' : 'smooth' });
+            history.replaceState(null, '', '#' + secId);
+          }
+        });
+      });
+
+      if (navLinksWrap) {
+        navLinksWrap.addEventListener('mouseleave', () => {
+          const current = document.querySelector('.nav-link.is-active') || navLinks[0];
+          if (current) moveIndicator(current);
+        });
+      }
+
+      const updateNavOnScroll = () => {
+        if (Date.now() < clickLockUntil) return;
+        const scrollY = window.scrollY || window.pageYOffset;
+        const winH = window.innerHeight || 800;
+        const docH = document.documentElement.scrollHeight;
+        if (scrollY + winH >= docH - 120) {
+          setActiveSection('reviews');
+          return;
+        }
+        const probeY = scrollY + 190;
+        let current = 'home';
+        for (const id of sectionOrder) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          const absTop = el.getBoundingClientRect().top + scrollY;
+          if (absTop <= probeY) {
+            current = id;
+          }
+        }
+        setActiveSection(current);
+      };
+
+      window.addEventListener('scroll', updateNavOnScroll, { passive: true });
+      window.addEventListener('hashchange', () => {
+        const h = (window.location.hash || '').replace('#', '');
+        if (sectionOrder.includes(h)) setActiveSection(h);
+      });
+      if (window.location.hash) {
+        const initialHash = window.location.hash.replace('#', '');
+        if (sectionOrder.includes(initialHash)) {
+          setTimeout(() => setActiveSection(initialHash), 140);
+        }
+      }
+
+      // Scroll reveals
+      const revealEls = document.querySelectorAll('[data-reveal]');
+      if ('IntersectionObserver' in window && !reduced) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-in');
+                io.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.14 }
+        );
+        revealEls.forEach((el) => io.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('is-in'));
+      }
+
+      // Category tile selection + Explore deep-link
+      const catTiles = document.querySelectorAll('.cat-tile');
+      const catTitle = document.getElementById('catTitle');
+      const catSub = document.getElementById('catSub');
+      const catExploreBtn = document.getElementById('catExploreBtn');
+      const loginServicesBase = "{{ url_for('login', next='/services') }}";
+
+      catTiles.forEach((tile) => {
+        tile.addEventListener('click', () => {
+          catTiles.forEach((t) => t.classList.remove('is-selected'));
+          tile.classList.add('is-selected');
+          const name = tile.getAttribute('data-cat') || 'Tutor';
+          const slug = tile.getAttribute('data-slug') || 'tutor';
+          const sub = tile.getAttribute('data-sub') || 'Home & batch tutoring.';
+          if (catTitle) catTitle.textContent = name;
+          if (catSub) catSub.textContent = sub;
+          if (catExploreBtn) {
+            catExploreBtn.textContent = `Explore ${name} →`;
+            catExploreBtn.setAttribute('href', `/login?next=${encodeURIComponent('/services?category=' + slug)}`);
+          }
+        });
+      });
+
+      // Unified Local Desk filter chips
+      const deskChips = document.querySelectorAll('#deskChips .chip');
+      const deskCenterName = document.getElementById('deskCenterName');
+      const deskCenterSub = document.getElementById('deskCenterSub');
+      const deskCenterWait = document.getElementById('deskCenterWait');
+      deskChips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          deskChips.forEach((c) => c.classList.remove('is-all'));
+          chip.classList.add('is-all');
+          if (deskCenterName) deskCenterName.textContent = chip.getAttribute('data-name') || '';
+          if (deskCenterSub) deskCenterSub.textContent = chip.getAttribute('data-sub') || '';
+          if (deskCenterWait) deskCenterWait.textContent = chip.getAttribute('data-wait') || '~38m';
+        });
+      });
+
+      // Wait Time Report Weekdays / Weekends toggle
+      let isWeekend = false;
+      const miniToggle = document.getElementById('miniWaitToggle');
+      const mainToggle = document.getElementById('mainWaitToggle');
+      const miniBarVals = {
+        weekday: ['44%', '64%', '52%', '72%', '92%', '48%'],
+        weekend: ['62%', '86%', '74%', '56%', '78%', '68%']
+      };
+      const mainBarVals = {
+        weekday: ['42%', '60%', '48%', '70%', '94%', '66%', '44%'],
+        weekend: ['60%', '84%', '72%', '54%', '80%', '74%', '58%']
+      };
+      const syncWaitCharts = () => {
+        const key = isWeekend ? 'weekend' : 'weekday';
+        if (miniToggle) miniToggle.textContent = isWeekend ? 'Weekends' : 'Weekdays';
+        if (mainToggle) mainToggle.textContent = isWeekend ? '‹ Weekends ›' : '‹ Weekdays ›';
+        document.querySelectorAll('#miniWaitBars .mini-bar').forEach((bar, i) => {
+          if (miniBarVals[key][i]) bar.style.height = miniBarVals[key][i];
+        });
+        document.querySelectorAll('#mainWaitBars .chart-bar').forEach((bar, i) => {
+          if (mainBarVals[key][i]) bar.style.height = mainBarVals[key][i];
+        });
+      };
+      if (miniToggle) miniToggle.addEventListener('click', () => { isWeekend = !isWeekend; syncWaitCharts(); });
+      if (mainToggle) mainToggle.addEventListener('click', () => { isWeekend = !isWeekend; syncWaitCharts(); });
+
+      // Reviews carousel rotation
+      const reviewItems = [
+        {
+          img: "{{ url_for('static', filename='images/landing/15.jpg') }}",
+          name: "Rohan Verma",
+          role: "Clinic & Auto Partner · Bengaluru",
+          quote: "\"Managing walk-in tokens, scheduled bookings, and our team's daily schedule from one dashboard keeps our lobby calm and predictable.\""
+        },
+        {
+          img: "{{ url_for('static', filename='images/landing/16.jpg') }}",
+          name: "Aarav Sharma",
+          role: "Patient · Meerut",
+          quote: "\"Walked straight in for my OPD consultation with zero waiting room chaos. Knowing the exact serving token saved me nearly 45 minutes.\""
+        },
+        {
+          img: "{{ url_for('static', filename='images/landing/17.jpg') }}",
+          name: "Meera Nair",
+          role: "Salon Customer · Ghaziabad",
+          quote: "\"Weekend salon slots used to mean guessing wait times. With SlotNow I pick a quieter morning window and check in directly from my phone.\""
+        },
+        {
+          img: "{{ url_for('static', filename='images/landing/14.jpg') }}",
+          name: "Suresh Kumar",
+          role: "Academic Tutor · Indore",
+          quote: "\"Parents check live batch seat counts before arriving, cutting front-desk follow-ups by half and keeping every evening session punctual.\""
+        }
+      ];
+      let reviewOffset = 0;
+      const renderReviews = () => {
+        const cards = document.querySelectorAll('#reviewsGrid .quote-card');
+        cards.forEach((card, slot) => {
+          const item = reviewItems[(reviewOffset + slot) % reviewItems.length];
+          const imgEl = card.querySelector('.quote-avatar');
+          const nameEl = card.querySelector('.quote-name');
+          const roleEl = card.querySelector('.quote-role');
+          const textEl = card.querySelector('.quote-text');
+          if (imgEl) { imgEl.src = item.img; imgEl.alt = item.name; }
+          if (nameEl) nameEl.textContent = item.name;
+          if (roleEl) roleEl.textContent = item.role;
+          if (textEl) textEl.textContent = item.quote;
+        });
+      };
+      const prevBtn = document.getElementById('reviewsPrevBtn');
+      const nextBtn = document.getElementById('reviewsNextBtn');
+      if (prevBtn) prevBtn.addEventListener('click', () => {
+        reviewOffset = (reviewOffset - 1 + reviewItems.length) % reviewItems.length;
+        renderReviews();
+      });
+      if (nextBtn) nextBtn.addEventListener('click', () => {
+        reviewOffset = (reviewOffset + 1) % reviewItems.length;
+        renderReviews();
+      });
+
+      // Closing banner browser frame scroll rise
+      const browserFrame = document.getElementById('browserFrame');
+      if (browserFrame && !reduced) {
+        window.addEventListener(
+          'scroll',
+          () => {
+            const rect = browserFrame.getBoundingClientRect();
+            const vh = window.innerHeight || 800;
+            if (rect.top < vh && rect.bottom > 0) {
+              const progress = Math.min(1, Math.max(0, (vh - rect.top) / (vh * 0.65)));
+              const y = Math.round(40 * (1 - progress));
+              browserFrame.style.transform = `translateY(${y}px)`;
+            }
+          },
+          { passive: true }
+        );
+      }
+    })();
+  </script>
+  <nav class="pm-bottomnav" aria-label="Primary mobile">
+    <a href="{{ url_for('index') }}" class="is-active">Now</a>
+    <a href="{{ url_for('services') }}">Explore</a>
+    <a href="{{ url_for('login') }}">Sign in</a>
+    <a href="{{ url_for('vendor_onboard') }}">Partner</a>
+  </nav>
+  <script src="{{ url_for('static', filename='js/premium.js') }}?v=1" defer></script>
+</body>
+</html>

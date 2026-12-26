@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block title %}{{ vendor.name }} — Vendor Profile — SlotNow Admin{% endblock %}
+{% block content %}
+{% set v_status = (vendor.vendor_status or 'active')|lower %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <!-- Header + Lifecycle Actions -->
+  <div class="surface-panel p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="flex items-start gap-4 min-w-0">
+      <div class="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+        <img src="{{ vendor.logo_url or vendor.image_url or '/static/images/clinic.webp' }}" alt="{{ vendor.name }}" loading="lazy"
+             onerror="this.onerror=null;this.src='/static/images/clinic.webp';" class="w-full h-full object-cover" />
+      </div>
+      <div class="space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/admin/vendors" class="text-xs font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">← All Vendors</a>
+          <span class="status-badge {% if v_status == 'active' %}status-low{% elif v_status == 'suspended' %}status-busy{% elif v_status == 'deactivated' %}status-peak{% else %}status-normal{% endif %}">{{ v_status|replace('_',' ')|title }}</span>
+          {% if vendor.photo_is_uploaded %}
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Uploaded Photo</span>
+          {% elif vendor.is_demo_location %}
+            <span class="sn-demo-pill">Demo · Stock Photo</span>
+          {% endif %}
+        </div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-950 truncate">{{ vendor.name }}</h1>
+        <p class="text-xs text-slate-500">{{ vendor.category_name }} · {{ vendor.address }}, {{ vendor.city }}, {{ vendor.state }}</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      {% if v_status != 'active' %}
+      <form method="POST" action="/admin/vendors/{{ vendor.id }}/status">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="reactivate" />
+        <button type="submit" class="btn-accent px-4 py-2 text-xs">Reactivate Vendor</button>
+      </form>
+      {% endif %}
+      {% if v_status != 'suspended' %}
+      <form method="POST" action="/admin/vendors/{{ vendor.id }}/status">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="suspend" />
+        <button type="submit" class="btn-secondary px-4 py-2 text-xs text-amber-700 font-bold">Suspend</button>
+      </form>
+      {% endif %}
+      {% if v_status != 'deactivated' %}
+      <form method="POST" action="/admin/vendors/{{ vendor.id }}/status">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="deactivate" />
+        <button type="submit" class="px-4 py-2 rounded-full border border-rose-200 bg-white text-rose-600 text-xs font-bold hover:bg-rose-50">Deactivate</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Summary Metrics -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="surface-panel p-4">
+      <div class="text-[10px] font-bold uppercase text-slate-500">Gross Revenue</div>
+      <div class="text-2xl font-extrabold font-mono-num text-slate-950 mt-1">{{ summary.gross_paise|inr }}</div>
+    </div>
+    <div class="surface-panel p-4">
+      <div class="text-[10px] font-bold uppercase text-slate-500">Platform Commission</div>
+      <div class="text-2xl font-extrabold font-mono-num mt-1" style="color:var(--sn-primary,#6C47FF);">{{ summary.commission_paise|inr }}</div>
+    </div>
+    <div class="surface-panel p-4">
+      <div class="text-[10px] font-bold uppercase text-slate-500">Net Vendor Earnings</div>
+      <div class="text-2xl font-extrabold font-mono-num text-slate-950 mt-1">{{ summary.net_paise|inr }}</div>
+    </div>
+    <div class="surface-panel p-4">
+      <div class="text-[10px] font-bold uppercase text-slate-500">Cash Dues / Orders</div>
+      <div class="text-xl font-extrabold font-mono-num text-amber-700 mt-1">{{ summary.outstanding_dues_paise|inr }} · {{ orders|length }} orders</div>
+    </div>
+  </div>
+
+  <!-- Profile Tabs Bar -->
+  <div class="flex flex-wrap gap-2">
+    {% for tk, tl in [('personal', 'Personal Information'), ('payouts', 'Payouts (' ~ payout_batches|length ~ ')'), ('requests', 'Requests (' ~ (payout_requests|length + onboarding_reqs|length) ~ ')'), ('orders', 'Orders (' ~ orders|length ~ ')')] %}
+    <a href="/admin/vendors/{{ vendor.id }}?tab={{ tk }}"
+       class="px-4 py-2 rounded-full text-xs font-bold transition {% if active_tab == tk %}text-white shadow-sm{% else %}bg-white border border-slate-200 text-slate-600 hover:border-violet-300{% endif %}"
+       {% if active_tab == tk %}style="background:var(--sn-primary,#6C47FF);"{% endif %}>
+      {{ tl }}
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Tab Panels -->
+  {% if active_tab == 'personal' %}
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4 text-xs">
+      <h2 class="font-display text-lg font-bold text-slate-950">Personal &amp; Partner Information</h2>
+      <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+        <div><span class="text-slate-400">Owner Account</span><div class="font-bold text-slate-900 mt-0.5">{{ vendor.owner_name or 'Unassigned' }}</div></div>
+        <div><span class="text-slate-400">Owner Email</span><div class="font-mono-num font-semibold text-slate-800 mt-0.5">{{ vendor.owner_email or vendor.email }}</div></div>
+        <div><span class="text-slate-400">Phone</span><div class="font-mono-num font-bold text-slate-900 mt-0.5">{{ vendor.phone }}</div></div>
+        <div><span class="text-slate-400">Terms Agreement</span><div class="font-mono-num text-slate-800 mt-0.5">{{ 'Accepted (' ~ (vendor.terms_version or 'v2.0-2026') ~ ')' if vendor.terms_accepted else 'Pending Personal Acceptance' }}</div></div>
+        <div class="col-span-2"><span class="text-slate-400">Location</span><div class="text-slate-800 mt-0.5">{{ vendor.address }}, {{ vendor.area }}, {{ vendor.city }}, {{ vendor.state }} {{ vendor.pincode }}</div></div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4 text-xs">
+      <h2 class="font-display text-lg font-bold text-slate-950">Commission Agreement Rule ({{ summary.commission_rule_label }})</h2>
+      <form method="POST" action="{{ url_for('admin_update_commission_rule') }}" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="provider_id" value="{{ vendor.id }}" />
+        <input type="hidden" name="next" value="/admin/vendors/{{ vendor.id }}?tab=personal" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Type</label>
+            <select name="commission_type" class="sms-input px-3 py-2 text-xs">
+              <option value="percentage" {% if vendor.commission_type == 'percentage' %}selected{% endif %}>Percentage (%)</option>
+              <option value="fixed" {% if vendor.commission_type == 'fixed' %}selected{% endif %}>Fixed ₹ / Booking</option>
+              <option value="zero" {% if vendor.commission_type == 'zero' %}selected{% endif %}>Zero Fee (0%)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Value (% or ₹)</label>
+            <input type="number" step="0.5" min="0" name="commission_value" value="{{ (vendor.commission_value_bp / 100.0) if vendor.commission_value_bp else 5 }}" class="sms-input px-3 py-2 text-xs font-mono-num" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Settlement Cycle</label>
+            <select name="settlement_cycle" class="sms-input px-3 py-2 text-xs">
+              <option value="daily" {% if vendor.settlement_cycle == 'daily' %}selected{% endif %}>Daily</option>
+              <option value="weekly" {% if vendor.settlement_cycle == 'weekly' %}selected{% endif %}>Weekly</option>
+              <option value="manual" {% if vendor.settlement_cycle == 'manual' %}selected{% endif %}>Manual</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Assigned Owner</label>
+            <select name="owner_user_id" class="sms-input px-3 py-2 text-xs">
+              <option value="0">— Unassigned —</option>
+              {% for su in shopkeeper_users %}
+                <option value="{{ su.id }}" {% if vendor.owner_user_id == su.id %}selected{% endif %}>{{ su.full_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn-accent w-full py-2.5 text-xs">Update Commission Rule (Preserves Past Snapshots)</button>
+      </form>
+    </div>
+  </div>
+  {% elif active_tab == 'payouts' %}
+  <div class="space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+      <!-- Admin Bank Account Verification -->
+      <div class="lg:col-span-6 surface-panel p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-lg font-bold text-slate-950">Vendor Bank Account Verification</h2>
+          {% if bank_account %}
+            <span class="status-badge {% if bank_account.verification_status == 'verified' %}status-low{% elif bank_account.verification_status == 'rejected' %}status-peak{% else %}status-normal{% endif %}">{{ bank_account.verification_status|title }}</span>
+          {% endif %}
+        </div>
+        {% if bank_account %}
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+          <div class="font-bold text-slate-950">{{ bank_account.account_holder_name }}</div>
+          <div class="font-mono-num text-slate-700">{{ bank_account.bank_name }} · {{ bank_account.account_number_masked }} · IFSC {{ bank_account.ifsc_code }}</div>
+        </div>
+        <form method="POST" action="/admin/vendors/{{ vendor.id }}/bank-verify" class="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="text" name="verification_note" placeholder="Verification note..." class="sms-input px-3 py-2 flex-1" />
+          <button type="submit" name="decision" value="verified" class="btn-accent px-4 py-2 text-xs">Verify Bank</button>
+          <button type="submit" name="decision" value="rejected" class="px-4 py-2 rounded-xl border border-rose-200 bg-white text-rose-600 font-bold">Reject</button>
+        </form>
+        {% else %}
+        <div class="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-500">Vendor has not submitted a bank account yet.</div>
+        {% endif %}
+      </div>
+
+      <!-- Admin-Controlled Permitted Settlement Modes -->
+      <div class="lg:col-span-6 surface-panel p-6 space-y-4">
+        <h2 class="font-display text-lg font-bold text-slate-950">Permitted Settlement Modes</h2>
+        <p class="text-slate-500">Control which channels this vendor is allowed to request settlements on.</p>
+        <form method="POST" action="/admin/vendors/{{ vendor.id }}/settlement-modes" class="space-y-2.5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+            <input type="checkbox" name="modes" value="simulated" {% if 'simulated' in permitted_modes %}checked{% endif %} />
+            <span><strong>Sandbox Simulated Settlement</strong> (Non-real test flow)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+            <input type="checkbox" name="modes" value="manual_confirm" {% if 'manual_confirm' in permitted_modes %}checked{% endif %} />
+            <span><strong>Manual External Bank Transfer</strong> (Requires verified bank + admin UTR confirmation)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+            <input type="checkbox" name="modes" value="automated_gateway" {% if 'automated_gateway' in permitted_modes %}checked{% endif %} />
+            <span><strong>Automated Gateway Payout</strong> (Requires live payment-provider webhook verification)</span>
+          </label>
+          <button type="submit" class="btn-accent w-full py-2.5 text-xs">Save Permitted Modes →</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="surface-panel p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-display text-lg font-bold text-slate-950">Settlement &amp; Commission History</h2>
+        <span class="font-mono-num text-xs font-bold" style="color:var(--sn-primary,#6C47FF);">Ready Pool: {{ summary.unbatched_online_paise|inr }} · Paid: {{ summary.total_settled_paise|inr }}</span>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        {% for b in payout_batches %}
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono-num font-bold text-slate-950">{{ b.batch_ref }}</span>
+              {% if b.utr_reference %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if is_simulated_payout_ref(b.utr_reference) %}bg-amber-50 text-amber-800{% else %}bg-emerald-50 text-emerald-700{% endif %}">
+                  {{ 'Sandbox Simulated' if is_simulated_payout_ref(b.utr_reference) else 'Manually Confirmed UTR' }}: {{ b.utr_reference }}
+                </span>
+              {% endif %}
+            </div>
+            <div class="text-slate-500 mt-0.5">{{ b.settlement_period }} · {{ b.completed_bookings_count }} bookings · Deducted dues {{ b.outstanding_dues_adjusted_paise|inr }}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="font-mono-num font-extrabold text-base" style="color:var(--sn-primary,#6C47FF);">{{ b.net_settlement_paise|inr }} · {{ b.settlement_status|title }}</div>
+            <a href="/settlements/{{ b.id }}/receipt" class="btn-secondary px-2.5 py-1 text-[11px]">Receipt ↗</a>
+          </div>
+        </div>
+        {% else %}
+        <div class="p-6 text-center text-xs text-slate-500">No settlement batches yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% elif active_tab == 'requests' %}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="surface-panel p-6 space-y-3 text-xs">
+      <h2 class="font-display text-lg font-bold text-slate-950">Vendor Payout Requests</h2>
+      {% for pr in payout_requests %}
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+        <div>
+          <div class="font-mono-num font-bold">{{ pr.request_ref }} · {{ 'Simulated' if pr.payout_mode == 'simulated' else 'Bank Transfer' }}</div>
+          <div class="text-slate-500">{{ pr.created_at }} · {{ pr.status|title }}</div>
+        </div>
+        <div class="font-mono-num font-extrabold">{{ pr.requested_net_paise|inr }}</div>
+      </div>
+      {% else %}
+      <p class="text-slate-500">No payout requests logged.</p>
+      {% endfor %}
+    </div>
+    <div class="surface-panel p-6 space-y-3 text-xs">
+      <h2 class="font-display text-lg font-bold text-slate-950">Onboarding &amp; Agreement Log</h2>
+      {% for req in onboarding_reqs %}
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+        <div class="font-mono-num font-bold">{{ req.request_ref }} ({{ req.request_source }})</div>
+        <div class="text-slate-600">Status: <strong>{{ req.status }}</strong> · T&amp;C Accepted: <strong>{{ 'Yes (' ~ req.terms_version ~ ')' if req.terms_accepted else 'Pending Vendor Consent' }}</strong></div>
+      </div>
+      {% else %}
+      <p class="text-slate-500">Pre-seeded verified SlotNow center.</p>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="surface-panel p-6 overflow-x-auto">
+    <h2 class="font-display text-lg font-bold text-slate-950 mb-4">Historical &amp; Active Orders ({{ orders|length }})</h2>
+    <table class="w-full text-left border-collapse text-xs">
+      <thead>
+        <tr class="border-b border-slate-200/80 text-[10px] font-bold uppercase text-slate-500">
+          <th class="py-2 px-2">Booking Ref / Token</th>
+          <th class="py-2 px-2">Customer</th>
+          <th class="py-2 px-2">Service</th>
+          <th class="py-2 px-2">Schedule</th>
+          <th class="py-2 px-2">Gross</th>
+          <th class="py-2 px-2">Commission</th>
+          <th class="py-2 px-2">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200/70">
+        {% for o in orders %}
+        <tr>
+          <td class="py-2.5 px-2 font-mono-num font-bold">{{ o.booking_ref }} / {{ o.token_number }}</td>
+          <td class="py-2.5 px-2">{{ o.customer_name }}</td>
+          <td class="py-2.5 px-2">{{ o.service_name }}</td>
+          <td class="py-2.5 px-2 font-mono-num">{{ o.appointment_date }} {{ o.appointment_time }}</td>
+          <td class="py-2.5 px-2 font-mono-num">{{ o.gross_amount_paise|inr }}</td>
+          <td class="py-2.5 px-2 font-mono-num">{{ o.commission_amount_snapshot_paise|inr }}</td>
+          <td class="py-2.5 px-2"><span class="status-badge status-low">{{ o.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="py-6 text-center text-slate-500">No orders recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

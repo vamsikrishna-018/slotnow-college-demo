@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Manage Slots &amp; Schedule — SlotNow Vendor{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  {% if active_center %}
+  {% set next_self = '/shopkeeper/slots?provider_id=' ~ active_center.id %}
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Vendor Schedule Governance</span>
+      <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">Manage Availability &amp; Slots.</h1>
+      <p class="text-xs text-slate-500 mt-1">Interactive Mon–Sun schedule synced with working hours, slot duration, break windows, holidays, and backend overbooking checks.</p>
+    </div>
+    <a href="/booking?center_id={{ active_center.id }}" class="btn-secondary px-4 py-2 text-xs">Open Full Customer Booking ↗</a>
+  </div>
+
+  <!-- Interactive Weekly Schedule Matrix (Mockup-aligned) -->
+  <div class="surface-panel p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Weekly Schedule Grid</h2>
+        <p class="text-xs text-slate-500">Live hourly slot availability, booked counters, break intervals &amp; closed windows.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background:#EDE9FE;"></span> Available</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background:#6C47FF;"></span> Booked</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background:#FEE2E2;"></span> Break</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background:#E2E8F0;"></span> Blocked / Closed</span>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-center border-separate border-spacing-1.5 text-xs min-w-[640px]">
+        <thead>
+          <tr>
+            <th class="text-left text-[11px] font-bold uppercase text-slate-400 px-2 py-1">Hour</th>
+            {% for day in weekly_calendar.days %}
+            <th class="py-1 px-2">
+              <div class="font-display font-bold text-slate-900">{{ day.label }}</div>
+              <div class="text-[10px] font-mono-num text-slate-400">{{ day.date_short }}</div>
+            </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in weekly_calendar.matrix %}
+          <tr>
+            <td class="text-left font-mono-num font-bold text-slate-500 px-2 whitespace-nowrap">{{ row.label }}</td>
+            {% for cell in row.cells %}
+            <td>
+              {% if cell.state == 'booked' %}
+                <a href="/booking?center_id={{ active_center.id }}&date={{ cell.date_str }}&slot={{ cell.hour }}"
+                   title="{{ cell.date_str }} {{ cell.hour }} · {{ cell.booked_count }}/{{ cell.capacity }} booked"
+                   class="block h-9 rounded-xl flex items-center justify-center font-mono-num font-bold text-[11px] text-white transition hover:opacity-90"
+                   style="background:var(--sn-primary,#6C47FF);">
+                  {{ cell.booked_count }}/{{ cell.capacity }}
+                </a>
+              {% elif cell.state == 'break' %}
+                <div title="Break window" class="h-9 rounded-xl flex items-center justify-center text-[10px] font-bold text-rose-700" style="background:#FEE2E2;">
+                  Break
+                </div>
+              {% elif cell.state == 'closed' %}
+                <div title="Closed or outside hours" class="h-9 rounded-xl flex items-center justify-center text-[10px] font-semibold text-slate-500" style="background:#E2E8F0;">
+                  Closed
+                </div>
+              {% else %}
+                <a href="/booking?center_id={{ active_center.id }}&date={{ cell.date_str }}&slot={{ cell.hour }}"
+                   title="Available ({{ cell.capacity }} bays free)"
+                   class="block h-9 rounded-xl flex items-center justify-center text-[10px] font-mono-num font-semibold text-violet-700 transition hover:bg-violet-200"
+                   style="background:#EDE9FE;">
+                  Open
+                </a>
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 3 Schedule Summary Tiles (Mockup-aligned) -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-200/70">
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+        <div class="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+          <i data-lucide="clock" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span>Working hours (Mon–Fri)</span>
+        </div>
+        {% set mon_h = operating_hours[0] if operating_hours else {'open_time':'09:00','close_time':'20:00'} %}
+        <div class="font-mono-num font-bold text-sm text-slate-950">{{ mon_h.open_time }} – {{ mon_h.close_time }}</div>
+      </div>
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+        <div class="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+          <i data-lucide="timer" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span>Default slot duration</span>
+        </div>
+        <div class="font-mono-num font-bold text-sm text-slate-950">{{ slot_schedule_meta.default_slot_duration_mins }} min</div>
+      </div>
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+        <div class="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+          <i data-lucide="users" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span>Capacity</span>
+        </div>
+        <div class="font-mono-num font-bold text-sm text-slate-950">{{ slot_schedule_meta.slot_capacity if slot_schedule_meta.slot_capacity > 0 else active_center.wait_metrics.available_staff }} per slot</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Capacity, Duration, Break Times, Peak Hours, Holidays & Blocked Dates -->
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4">
+      <h2 class="font-display text-lg font-bold text-slate-950">Capacity, Breaks &amp; Holidays Rules</h2>
+      <form method="POST" action="/shopkeeper/slots/config" class="space-y-3.5 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="center_id" value="{{ active_center.id }}" />
+        <input type="hidden" name="next" value="{{ next_self }}" />
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Max Capacity / Slot (0 = staff)</label>
+            <input type="number" name="slot_capacity" min="0" max="50" value="{{ slot_schedule_meta.slot_capacity }}" class="sms-input px-3 py-2 text-xs font-mono-num" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Default Duration (mins)</label>
+            <input type="number" name="default_slot_duration_mins" min="10" max="180" value="{{ slot_schedule_meta.default_slot_duration_mins }}" class="sms-input px-3 py-2 text-xs font-mono-num" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Break Times (HH:MM-HH:MM, e.g. 13:00-14:00)</label>
+          <input type="text" name="break_windows" value="{{ slot_schedule_meta.break_windows | join(', ') }}" placeholder="13:00-14:00" class="sms-input px-3 py-2 text-xs font-mono-num" />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Peak Hours (comma-separated HH:MM)</label>
+          <input type="text" name="peak_hours" value="{{ slot_schedule_meta.peak_hours | join(', ') }}" class="sms-input px-3 py-2 text-xs font-mono-num" />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Holidays (YYYY-MM-DD | Label)</label>
+          <textarea name="holidays" rows="2" placeholder="2026-12-25 | Christmas Holiday" class="sms-input px-3 py-2 text-xs font-mono-num">{% for h in slot_schedule_meta.holidays %}{% if h is mapping %}{{ h.date }} | {{ h.label }}{% else %}{{ h }}{% endif %}{{ '\n' if not loop.last }}{% endfor %}</textarea>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Blocked Dates (one YYYY-MM-DD per line)</label>
+          <textarea name="blocked_dates" rows="2" placeholder="2026-12-15" class="sms-input px-3 py-2 text-xs font-mono-num">{{ slot_schedule_meta.blocked_dates | join('\n') }}</textarea>
+        </div>
+
+        <button type="submit" class="btn-accent w-full py-2.5 text-xs">Save Weekly Rules &amp; Break Windows</button>
+      </form>
+    </div>
+
+    <!-- Working Hours, Staff & Customer-Facing Preview -->
+    <div class="lg:col-span-6 space-y-6">
+      <div class="surface-panel p-6 space-y-3">
+        <h2 class="font-display text-lg font-bold text-slate-950">Working Hours</h2>
+        {% for oh in operating_hours %}
+        <form method="POST" action="{{ url_for('shopkeeper_update_hours') }}" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center gap-2 text-xs">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="hours_id" value="{{ oh.id }}" />
+          <input type="hidden" name="next" value="{{ next_self }}" />
+          <span class="font-bold text-slate-900 min-w-[125px]">{{ oh.day_range }}</span>
+          <input type="text" name="open_time" value="{{ oh.open_time }}" class="sms-input w-20 px-2.5 py-1.5 font-mono-num text-xs" />
+          <span>–</span>
+          <input type="text" name="close_time" value="{{ oh.close_time }}" class="sms-input w-20 px-2.5 py-1.5 font-mono-num text-xs" />
+          <label class="inline-flex items-center gap-1 text-slate-600 ml-1">
+            <input type="checkbox" name="is_closed" value="1" {% if oh.is_closed %}checked{% endif %} /> Closed
+          </label>
+          <button type="submit" class="btn-accent ml-auto px-3.5 py-1.5 text-xs">Save</button>
+        </form>
+        {% endfor %}
+      </div>
+
+      <div class="surface-panel p-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-display text-lg font-bold text-slate-950">Customer Availability Preview ({{ weekly_calendar.preview_date }})</h2>
+          <form method="GET" action="/shopkeeper/slots" class="flex items-center gap-1.5 text-xs">
+            <input type="hidden" name="provider_id" value="{{ active_center.id }}" />
+            <input type="date" name="preview_date" value="{{ weekly_calendar.preview_date }}" class="sms-input px-2.5 py-1 text-xs font-mono-num" />
+            <button type="submit" class="btn-secondary px-2.5 py-1 text-xs">Preview</button>
+          </form>
+        </div>
+        {% set pslots = weekly_calendar.preview_slots %}
+        {% if pslots.is_closed %}
+          <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+            Closed for customers on {{ weekly_calendar.preview_date }}: {{ pslots.closed_reason }}
+          </div>
+        {% else %}
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-mono-num">
+            {% for sl in pslots.all_slots %}
+              <span class="px-2.5 py-1 rounded-full border {% if sl.is_break %}bg-rose-50 text-rose-700 border-rose-200{% elif sl.is_available %}bg-violet-50 text-violet-900 border-violet-200 font-bold{% else %}bg-slate-100 text-slate-400 border-slate-200 line-through{% endif %}">
+                {{ sl.time }} {% if sl.is_break %}(Break){% elif sl.is_available %}({{ sl.remaining_capacity }} left){% else %}(Closed){% endif %}
+              </span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="surface-panel p-6 space-y-3">
+        <h2 class="font-display text-lg font-bold text-slate-950">Staff Availability ({{ staff_list|length }})</h2>
+        <div class="space-y-2 text-xs">
+          {% for st in staff_list %}
+          <form method="POST" action="{{ url_for('shopkeeper_manage_staff') }}" class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="toggle" />
+            <input type="hidden" name="staff_id" value="{{ st.id }}" />
+            <input type="hidden" name="next" value="{{ next_self }}" />
+            <div>
+              <div class="font-bold text-slate-900">{{ st.name }}</div>
+              <div class="text-[11px] text-slate-500">{{ st.role_title }} · Active load: {{ st.active_load }}</div>
+            </div>
+            <button type="submit" class="px-3.5 py-1.5 rounded-full text-xs font-bold {% if st.is_available %}bg-emerald-50 text-emerald-700 border border-emerald-200{% else %}bg-rose-50 text-rose-700 border border-rose-200{% endif %}">
+              {{ 'Available' if st.is_available else 'Off Duty' }}
+            </button>
+          </form>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,162 @@
+{% set ep = request.endpoint or '' %}
+{% set is_near = request.args.get('near') == 'me' %}
+{% set is_home = ep in ('index', 'home_experience', 'experience') %}
+
+<header class="sn-topbar" id="sn-unified-header">
+  <div class="sn-topbar-inner">
+    <div id="sn6-nav-pill" class="sn6-nav-pill sn-unified-pill">
+      {% if current_user %}
+        <!-- Signed-in Workspace Breadcrumb + Brand on Mobile -->
+        <div class="flex items-center gap-3 min-w-0">
+          <a href="{{ url_for('index') }}" class="sn-brand lg:hidden" aria-label="SlotNow Home">
+            <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="sn-brand-logo hidden sm:block" />
+            <img src="{{ url_for('static', filename='images/brand/slotnow-symbol.png') }}?v=3" alt="SlotNow" class="sn-brand-symbol sm:hidden" />
+          </a>
+          <nav class="sn-breadcrumb hidden sm:inline-flex" aria-label="Breadcrumb">
+            <span>{{ workspace_nav.role_title }}</span>
+            <span class="sn-breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="sn-breadcrumb-current">{{ workspace_nav.breadcrumb_page }}</span>
+          </nav>
+        </div>
+      {% else %}
+        <!-- Guest Brand Identity -->
+        <a href="{{ url_for('index') }}" class="sn-brand" aria-label="SlotNow Home">
+          <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="sn-brand-logo hidden sm:block" />
+          <img src="{{ url_for('static', filename='images/brand/slotnow-symbol.png') }}?v=3" alt="SlotNow" class="sn-brand-symbol sm:hidden" />
+        </a>
+
+        <!-- Center Navigation Pill (Guests only) -->
+        <nav class="sn-center-pill" aria-label="Primary navigation">
+          <a href="{{ '#home' if is_home else url_for('index') }}" data-landing-section="home" class="sn-nav-item {% if is_home %}is-active{% endif %}">Home</a>
+          <a href="{{ '#features' if is_home else (url_for('index') ~ '#features') }}" data-landing-section="features" class="sn-nav-item">Features</a>
+          <a href="{{ '#categories' if is_home else (url_for('index') ~ '#categories') }}" data-landing-section="categories" class="sn-nav-item">Categories</a>
+          <a href="{{ '#reviews' if is_home else (url_for('index') ~ '#reviews') }}" data-landing-section="reviews" class="sn-nav-item">Reviews</a>
+        </nav>
+      {% endif %}
+
+      <!-- Right User Controls -->
+      <div class="sn-right-actions">
+        {% if current_user %}
+          <button type="button" onclick="const m=document.getElementById('cmd-palette-modal');if(m){m.classList.remove('hidden');document.getElementById('cmd-palette-input')?.focus();}"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200/80 bg-white hover:border-violet-300 transition text-slate-600"
+            title="Quick Search (⌘K)">
+            <i data-lucide="search" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+            <span class="hidden md:inline">Search</span>
+            <span class="text-[10px] font-mono-num text-slate-400 hidden lg:inline">⌘K</span>
+          </button>
+
+          <div class="sn-notif-pill">
+            <button type="button" onclick="const d=document.getElementById('sn-notif-menu');if(d)d.classList.toggle('hidden');"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200/80 bg-white hover:border-violet-300 transition text-slate-700"
+              aria-label="Notifications">
+              <i data-lucide="bell" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+              {% if unread_notifications_count > 0 %}
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white font-mono-num" style="background:var(--sn-primary,#6C47FF);">{{ unread_notifications_count }}</span>
+              {% endif %}
+            </button>
+            <div id="sn-notif-menu" class="sn-notif-dropdown hidden p-3 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between border-b border-slate-200/70 pb-2">
+                <span class="font-bold text-slate-900">Notifications ({{ unread_notifications_count }} unread)</span>
+                {% if notifications_list %}
+                <form method="POST" action="/notifications/read">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}" />
+                  <button type="submit" class="text-[11px] font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Mark read</button>
+                </form>
+                {% endif %}
+              </div>
+              <div class="space-y-1.5 max-h-60 overflow-y-auto">
+                {% for n in notifications_list %}
+                <a href="{{ n.link_url or '/notifications' }}" class="block p-2.5 rounded-xl border {% if not n.is_read %}bg-violet-50/70 border-violet-200{% else %}bg-slate-50 border-slate-200/70{% endif %}">
+                  <div class="font-bold text-slate-900">{{ n.title }}</div>
+                  <div class="text-[11px] text-slate-600 mt-0.5">{{ n.message }}</div>
+                  <div class="text-[10px] font-mono-num text-slate-400 mt-1">{{ n.created_at }}</div>
+                </a>
+                {% else %}
+                <div class="p-4 text-center text-slate-500">All caught up! No notifications right now.</div>
+                {% endfor %}
+              </div>
+              <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px]">
+                <a href="/notifications" class="font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Notification Centre →</a>
+                <a href="{{ '/admin/support' if current_user.role == 'admin' else '/support' }}" class="font-semibold text-slate-600 hover:underline">Support Desk</a>
+              </div>
+            </div>
+          </div>
+          <span class="sn-greeting-chip sn-desktop-greeting">
+            Hello, {{ current_user.name.split(' ')[0] }}
+          </span>
+          <a href="{{ url_for('profile') }}" class="sn-profile-pill {% if ep == 'profile' %}is-active{% endif %}" title="Profile">
+            {% if current_user.avatar_url %}
+              <img src="{{ current_user.avatar_url }}" alt="{{ current_user.name }}" class="w-6 h-6 rounded-full object-cover" />
+            {% else %}
+              <span class="sn-avatar-dot" aria-hidden="true">{{ current_user.name[0] }}</span>
+            {% endif %}
+            <span>Profile</span>
+          </a>
+        {% else %}
+          <a href="{{ url_for('login') }}" class="sn-signin-link">Sign In</a>
+          <a href="{{ url_for('register', src='landing_nav') }}" class="sn-cta-pill">Get Started</a>
+        {% endif %}
+
+        <button type="button" id="sn-menu-toggle" class="sn-menu-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="sn-mobile-drawer">
+          <i data-lucide="menu" width="18" height="18"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Unified Mobile Drawer (Single mobile Logout option below; hidden on desktop >= 1024px) -->
+    <div id="sn-mobile-drawer" class="sn-mobile-drawer" hidden>
+      {% if current_user %}
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 pt-1 pb-1">{{ workspace_nav.workspace_label }}</div>
+        {% for item in workspace_nav['items'] %}
+          <a href="{{ item.url }}" class="{% if item.active %}is-active{% endif %}">
+            <span class="inline-flex items-center gap-2.5">
+              <i data-lucide="{{ item.icon }}" class="w-4 h-4 shrink-0" stroke-width="1.85"></i>
+              <span>{{ item.label }}</span>
+            </span>
+            {% if item.badge and item.badge > 0 %}
+              <span class="sn-nav-badge">{{ item.badge }}</span>
+            {% endif %}
+          </a>
+        {% endfor %}
+        <div class="sn-mobile-drawer-actions">
+          <a href="{{ url_for('profile') }}" class="sn-mobile-btn-outline">Profile</a>
+          <a href="{{ url_for('logout') }}" class="sn-mobile-btn-primary">Logout</a>
+        </div>
+      {% else %}
+        <a href="{{ '#home' if is_home else url_for('index') }}" data-landing-section="home" class="{% if is_home %}is-active{% endif %}">Home</a>
+        <a href="{{ '#features' if is_home else (url_for('index') ~ '#features') }}" data-landing-section="features">Features</a>
+        <a href="{{ '#categories' if is_home else (url_for('index') ~ '#categories') }}" data-landing-section="categories">Categories</a>
+        <a href="{{ '#reviews' if is_home else (url_for('index') ~ '#reviews') }}" data-landing-section="reviews">Reviews</a>
+        <div class="sn-mobile-drawer-actions">
+          <a href="{{ url_for('login') }}" class="sn-mobile-btn-outline">Sign In</a>
+          <a href="{{ url_for('register', src='landing_nav') }}" class="sn-mobile-btn-primary">Get Started</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+<script>
+(() => {
+  if (window.__snUnifiedNavInit) return;
+  window.__snUnifiedNavInit = true;
+  document.addEventListener("DOMContentLoaded", () => {
+    const btn = document.getElementById("sn-menu-toggle");
+    const drawer = document.getElementById("sn-mobile-drawer");
+    if (!btn || !drawer) return;
+    const setOpen = (open) => {
+      drawer.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+    };
+    btn.addEventListener("click", () => setOpen(drawer.hidden));
+    drawer.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !drawer.hidden) {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+  });
+})();
+</script>

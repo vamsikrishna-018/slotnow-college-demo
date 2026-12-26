@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: slotnow-college-demo
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -c gunicorn.conf.py wsgi:application
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      # College presentation deployment: seed clearly dummy modules/data.
+      # Set this to "0" and use a persistent database for a real deployment.
+      - key: SLOTNOW_DEMO_MODE
+        value: "1"
+      - key: SLOTNOW_DB_PATH
+        value: /tmp/slotnow-college-demo.db
+      - key: PUBLIC_APP_URL
+        sync: false

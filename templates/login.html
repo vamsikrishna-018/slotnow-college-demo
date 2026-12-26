@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Sign In — SlotNow{% endblock %}
+{% block content %}
+
+<section class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="surface-panel overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    <!-- Left Light Violet Brand Panel -->
+    <div class="lg:col-span-5 p-8 sm:p-10 flex flex-col justify-between space-y-8 border-b lg:border-b-0 lg:border-r border-slate-200/80" style="background:linear-gradient(155deg,#F6F4FF 0%,#FFFFFF 100%);">
+      <div class="space-y-3">
+        <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="h-8 w-auto block mb-2" />
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold border border-violet-200 bg-white" style="color:var(--sn-primary,#6C47FF);">
+          <span class="live-dot"></span>
+          <span>SlotNow · Digital Queue Passes</span>
+        </span>
+        <h1 class="font-display text-3xl sm:text-4xl leading-tight tracking-tight">
+          <span class="font-bold text-slate-950">Skip the wait.</span><br />
+          <span class="font-light text-slate-500">Book in seconds.</span>
+        </h1>
+        <p class="text-xs text-slate-600 leading-relaxed max-w-sm">
+          Scannable QR queue tokens, live wait forecasts &amp; role-separated workspaces for customers, shopkeepers, and administrators.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 text-xs text-slate-700">
+        <div class="p-3 rounded-2xl bg-white border border-slate-200/80 font-semibold"><span style="color:var(--sn-primary,#6C47FF);">01 ·</span> Healthcare &amp; Labs</div>
+        <div class="p-3 rounded-2xl bg-white border border-slate-200/80 font-semibold"><span style="color:var(--sn-primary,#6C47FF);">02 ·</span> Salon &amp; Grooming</div>
+        <div class="p-3 rounded-2xl bg-white border border-slate-200/80 font-semibold"><span style="color:var(--sn-primary,#6C47FF);">03 ·</span> Tutors &amp; Coaches</div>
+        <div class="p-3 rounded-2xl bg-white border border-slate-200/80 font-semibold"><span style="color:var(--sn-primary,#6C47FF);">04 ·</span> Home &amp; Auto Bays</div>
+      </div>
+    </div>
+
+    <!-- Right Auth Form -->
+    <div class="lg:col-span-7 p-7 sm:p-10 space-y-5 bg-white">
+      <div>
+        <h2 class="font-display text-2xl tracking-tight">
+          <span class="font-bold text-slate-950">Sign In</span>
+          <span class="font-light text-slate-400">to SlotNow.</span>
+        </h2>
+        <p class="text-xs font-light text-slate-500 mt-1">Google account or email.</p>
+      </div>
+
+      <!-- Google OAuth / Workspace Sign-In -->
+      <a href="{{ url_for('google_auth_start', account='customer', next=next_url) }}"
+         class="w-full py-2.5 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs sm:text-sm font-bold flex items-center justify-center gap-2.5 shadow-sm transition">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"/>
+          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.22 7.21 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.01C.37 7.45 0 8.88 0 11.67s.37 4.22 1.01 5.5l4.01-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.78 1.01 6.17l4.01 3.14C6 6.94 8.75 4.75 12 4.75z"/>
+        </svg>
+        <span>Continue with Google{% if demo_mode and not google_oauth_enabled %} (Demo){% endif %}</span>
+      </a>
+
+      <div class="relative flex py-1 items-center">
+        <div class="flex-grow border-t border-slate-200"></div>
+        <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400 font-semibold">or email login</span>
+        <div class="flex-grow border-t border-slate-200"></div>
+      </div>
+
+      <form id="login-form" method="POST" action="{{ url_for('login', next=next_url) }}" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        {% if next_url %}
+        <input type="hidden" name="next" value="{{ next_url }}" />
+        {% endif %}
+        <div>
+          <label class="block text-xs font-bold mb-1.5">Email Address</label>
+          <input id="login-email" type="email" name="email" required placeholder="aarav@example.com" class="sms-input px-3.5 py-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1.5">Password</label>
+          <input id="login-password" type="password" name="password" required placeholder="••••••••" class="sms-input px-3.5 py-2.5 text-sm" />
+        </div>
+        <button type="submit" class="w-full btn-primary py-3 text-sm">Sign In</button>
+      </form>
+
+      {% if demo_mode %}
+      <!-- 1-Click Evaluation Shortcuts (demo mode only) -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">1-Click Evaluation Accounts</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" onclick="quickDemoLogin('aarav@example.com', 'Customer@123')" class="btn-secondary text-xs py-2 px-3">
+            Customer (Aarav)
+          </button>
+          <button type="button" onclick="quickDemoLogin('shopkeeper@smartservice.io', 'Shopkeeper@123')" class="btn-secondary text-xs py-2 px-3">
+            Shopkeeper
+          </button>
+          <button type="button" onclick="quickDemoLogin('admin@smartservice.io', 'Admin@123')" class="btn-accent text-xs py-2 px-3">
+            Administrator
+          </button>
+        </div>
+        <div class="text-[11px] text-slate-600 font-mono-num">
+          <div>Customer: aarav@example.com / Customer@123</div>
+          <div>Shopkeeper: shopkeeper@smartservice.io / Shopkeeper@123</div>
+          <div>Admin: admin@smartservice.io / Admin@123</div>
+        </div>
+      </div>
+
+      {% endif %}
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-slate-200/70">
+        <button type="button" onclick="document.getElementById('reset-pw-panel').classList.toggle('hidden')"
+          class="font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">
+          Forgot password?
+        </button>
+        <span class="text-slate-500 flex flex-wrap items-center gap-3">
+          <span>New customer? <a href="{{ url_for('register') }}" class="font-bold text-slate-900 hover:underline">Create account →</a></span>
+          <span>Business partner? <a href="{{ url_for('vendor_onboard') }}" class="font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Vendor Onboarding →</a></span>
+        </span>
+      </div>
+
+      <div id="reset-pw-panel" class="hidden p-4 rounded-2xl bg-slate-50 space-y-3 border border-slate-200/80">
+        <div class="text-xs font-bold">Password Recovery</div>
+        <form method="POST" action="{{ url_for('reset_password') }}" class="space-y-2.5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="email" name="email" required placeholder="Registered Email" class="sms-input px-3 py-2 text-xs" />
+          <p class="text-[11px] text-slate-500">Enter your registered email and we will send a secure reset link (valid 60 minutes).</p>
+          <button type="submit" class="w-full btn-primary py-2 text-xs">Send Reset Link</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

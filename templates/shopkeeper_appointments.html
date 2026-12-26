@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Appointments — SlotNow Vendor{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  {% if active_center %}
+  {% set next_self = '/shopkeeper/appointments?provider_id=' ~ active_center.id %}
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Schedule Log</span>
+      <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">{{ active_center.name }} · Appointments ({{ appointments|length }})</h1>
+    </div>
+    <input id="sk-apt-filter" type="text" placeholder="Filter token, ref, customer..." class="sms-input px-3.5 py-2 text-xs w-64"
+      oninput="const q=this.value.toLowerCase();document.querySelectorAll('[data-sk-apt-row]').forEach(el=>{el.style.display=el.textContent.toLowerCase().includes(q)?'':'none';})" />
+  </div>
+
+  <div class="surface-panel p-6 overflow-x-auto">
+    <table class="w-full text-left border-collapse text-xs">
+      <thead>
+        <tr class="border-b border-slate-200/80 text-[10px] font-bold uppercase text-slate-500">
+          <th class="py-2.5 px-2">Token / Ref</th>
+          <th class="py-2.5 px-2">Customer</th>
+          <th class="py-2.5 px-2">Service</th>
+          <th class="py-2.5 px-2">Date &amp; Slot</th>
+          <th class="py-2.5 px-2">Payment</th>
+          <th class="py-2.5 px-2">Status</th>
+          <th class="py-2.5 px-2">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200/70">
+        {% for a in appointments %}
+        <tr data-sk-apt-row>
+          <td class="py-3 px-2 font-mono-num">
+            <div class="font-extrabold text-slate-950">{{ a.token_number or '—' }}</div>
+            <div class="text-[11px] text-slate-500">{{ a.booking_ref }}</div>
+          </td>
+          <td class="py-3 px-2">
+            <div class="font-bold text-slate-900">{{ a.customer_name }}</div>
+            <div class="text-[11px] font-mono-num text-slate-500">{{ a.customer_phone }}</div>
+          </td>
+          <td class="py-3 px-2 font-medium text-slate-800">{{ a.service_name }}</td>
+          <td class="py-3 px-2 font-mono-num">{{ a.appointment_date }} · {{ a.appointment_time }}</td>
+          <td class="py-3 px-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">{{ 'Prepaid' if a.payment_mode == 'online_prepaid' else 'Cash/UPI' }}</span>
+          </td>
+          <td class="py-3 px-2"><span class="status-badge status-low">{{ a.status }}</span></td>
+          <td class="py-3 px-2">
+            {% if a.status not in ('Completed', 'Cancelled', 'No Show') %}
+            <div class="flex flex-wrap gap-1.5">
+              <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="appointment_id" value="{{ a.id }}" />
+                <input type="hidden" name="status" value="Completed" />
+                <input type="hidden" name="next" value="{{ next_self }}" />
+                <button type="submit" class="btn-accent px-2.5 py-1 text-[11px]">Complete</button>
+              </form>
+              <form method="POST" action="{{ url_for('shopkeeper_update_appointment_status') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="appointment_id" value="{{ a.id }}" />
+                <input type="hidden" name="status" value="Cancelled" />
+                <input type="hidden" name="next" value="{{ next_self }}" />
+                <button type="submit" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 text-[11px] font-bold">Cancel</button>
+              </form>
+            </div>
+            {% else %}
+            <span class="text-slate-400">Finalized</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="py-8 text-center text-slate-500">No appointments yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

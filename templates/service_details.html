@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+{% block title %}{{ center.name }} — SlotNow{% endblock %}
+
+{% block content %}
+{% set wm = active_wait if active_wait is defined and active_wait else center.wait_metrics %}
+{% set svc_list = center.services if center.services is defined else [] %}
+{% set slot_recs = slot_data.recommended_slots if slot_data is defined and slot_data.recommended_slots is defined else (center.recommended_slots if center.recommended_slots is defined else []) %}
+{% set wait_mins = wm.estimated_wait_mins if wm and wm.estimated_wait_mins is defined else 12 %}
+{% set q_len = wm.current_queue_length if wm and wm.current_queue_length is defined else 0 %}
+{% set status_label = wm.queue_status if wm and wm.queue_status is defined else 'Normal' %}
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 space-y-8" data-detail-center-id="{{ center.id }}">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <nav class="flex items-center gap-2 text-xs font-light text-slate-500">
+      <a href="/home" class="hover:text-blue-600 transition">Home</a>
+      <span>/</span>
+      <a href="/services" class="hover:text-blue-600 transition">Providers</a>
+      <span>/</span>
+      <span class="font-medium text-slate-950 truncate">{{ center.name }}</span>
+    </nav>
+    {% if current_user %}
+    <form method="POST" action="/providers/{{ center.id }}/favorite">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="next" value="/service/{{ center.id }}" />
+      <button type="submit" class="btn-secondary px-3.5 py-1.5 text-xs">♡ Save Favourite</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- Hero Split Card -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <div class="lg:col-span-7 surface-panel overflow-hidden flex flex-col">
+      <div class="relative h-64 bg-slate-100">
+        <img src="{{ center.image_url if center.image_url is defined and center.image_url else url_for('static', filename='images/clinic.jpg') }}"
+             alt="{{ center.name }}"
+             class="w-full h-full object-cover object-[center_20%]" />
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent"></div>
+        <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-white/95 text-slate-950 shadow-sm">{{ center.category_name }}</span>
+            {% if center.is_demo_location %}
+              <span class="sn-demo-pill bg-white/95 shadow-sm">Demo Data · Seeded Provider</span>
+            {% endif %}
+          </div>
+
+          {% if (center.review_count or 0) == 0 or (center.rating or 0) == 0 %}
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white shadow">New</span>
+          {% else %}
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-slate-950/80 text-amber-300 backdrop-blur-md">★ {{ "%.1f"|format(center.rating) }}({{ center.review_count }})</span>
+          {% endif %}
+        </div>
+
+        <div class="absolute bottom-4 left-5 right-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">{{ center.name }}</h1>
+            <p class="text-xs font-light text-slate-200 mt-0.5">{{ center.area }}, {{ center.city }}, {{ center.state }}</p>
+          </div>
+          <span class="px-3.5 py-1.5 rounded-full text-xs bg-blue-600 text-white shadow font-mono-num">
+            <strong class="font-bold">₹{{ "%.0f"|format(center.min_price or 0) }}</strong><span class="font-light opacity-85">/onwards</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-slate-200/80 text-xs">
+        <div>
+          <div class="text-[10px] font-light uppercase text-slate-400">City</div>
+          <div class="font-semibold text-slate-950 mt-0.5">{{ center.city }}</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-light uppercase text-slate-400">Hours</div>
+          <div class="font-semibold text-slate-950 mt-0.5 font-mono-num">
+            {% if center.today_hours %}{{ center.today_hours.open_time }}–{{ center.today_hours.close_time }}{% else %}09:00–20:00{% endif %}
+          </div>
+        </div>
+        <div>
+          <div class="text-[10px] font-light uppercase text-slate-400">Phone</div>
+          <div class="font-semibold text-slate-950 mt-0.5 font-mono-num">{{ center.phone }}</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-light uppercase text-slate-400">Counters</div>
+          <div class="font-semibold mt-0.5 font-mono-num" style="color:var(--sn-primary,#6C47FF);">
+            {% if wm and wm.available_staff is defined %}{{ wm.available_staff }}/{{ wm.total_staff }}{% else %}2/2{% endif %} Live
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Wait Engine -->
+    <div class="lg:col-span-5 sn-ticket-light p-6 flex flex-col justify-between space-y-5">
+      <div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">
+            <span class="live-dot"></span> Live Wait
+          </span>
+          <span class="status-badge status-low">
+            {{ status_label }}
+          </span>
+        </div>
+
+        <div class="pm-stats">
+          <div class="pm-stat"><b>{{ q_len }}</b><span>In queue</span></div>
+          <div class="pm-stat"><b>~{{ wait_mins }}m</b><span>Your wait</span></div>
+          <div class="pm-stat"><b>{% if center.rating %}★ {{ '%.1f'|format(center.rating) }}{% else %}New{% endif %}</b><span>Rating</span></div>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2.5">
+          <div id="detail-wait-mins" class="text-4xl font-extrabold text-slate-950 font-mono-num">~{{ wait_mins }}m</div>
+          <span id="detail-active-svc-name" class="text-xs text-slate-500 truncate">{{ wm.service_name if wm and wm.service_name is defined else '' }}</span>
+        </div>
+
+        <div class="mt-4 grid grid-cols-3 gap-2.5 text-center">
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div class="text-[10px] font-semibold text-slate-500 uppercase">Token</div>
+            <div class="text-sm font-bold mt-0.5 font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ wm.current_token_number if wm else 'SN-101' }}</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div class="text-[10px] font-semibold text-slate-500 uppercase">Ahead</div>
+            <div id="detail-ahead" class="text-sm font-bold text-slate-950 mt-0.5 font-mono-num">{{ wm.customers_ahead if wm and wm.customers_ahead is defined else q_len }}</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div class="text-[10px] font-semibold text-slate-500 uppercase">Start</div>
+            <div id="detail-start-time" class="text-sm font-bold text-slate-950 mt-0.5 font-mono-num">{{ wm.estimated_start_time if wm and wm.estimated_start_time is defined else '--:--' }}</div>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <div class="flex items-center justify-between mb-2">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {% if slot_recs %}Fastest Slots Today{% elif tomorrow_slot_data and tomorrow_slot_data.recommended_slots %}Earliest Slots Tomorrow{% else %}Slot Availability{% endif %}
+            </div>
+            {% if not slot_recs and tomorrow_slot_data and tomorrow_slot_data.recommended_slots %}
+            <span class="text-[10px] font-mono-num text-slate-400">{{ tomorrow_date }}</span>
+            {% endif %}
+          </div>
+          <div id="detail-recommended-slots" class="space-y-1.5">
+            {% if slot_recs %}
+              {% for rec in slot_recs[:3] %}
+                <a href="/booking?center_id={{ center.id }}&service_id={{ selected_service_id }}&slot={{ rec.time|urlencode }}&date={{ today_date }}"
+                   class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-violet-400 transition text-xs">
+                  <span class="font-semibold text-slate-950 font-mono-num">{{ rec.time }}</span>
+                  <span class="font-bold font-mono-num" style="color:var(--sn-primary,#6C47FF);">~{{ rec.expected_wait_mins }}m</span>
+                </a>
+              {% endfor %}
+            {% elif tomorrow_slot_data and tomorrow_slot_data.recommended_slots %}
+              {% for rec in tomorrow_slot_data.recommended_slots[:3] %}
+                <a href="/booking?center_id={{ center.id }}&service_id={{ selected_service_id }}&slot={{ rec.time|urlencode }}&date={{ tomorrow_date }}"
+                   class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-violet-400 transition text-xs">
+                  <span class="font-semibold text-slate-950 font-mono-num">Tomorrow · {{ rec.time }}</span>
+                  <span class="font-bold font-mono-num" style="color:var(--sn-primary,#6C47FF);">~{{ rec.expected_wait_mins }}m</span>
+                </a>
+              {% endfor %}
+            {% else %}
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+                Choose a date on the booking page to view upcoming openings.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200 flex gap-2.5">
+        <a id="detail-primary-book-btn" href="/booking?center_id={{ center.id }}&service_id={{ selected_service_id }}" class="btn-accent flex-1 text-center py-3 px-4 text-xs">
+          Book Slot →
+        </a>
+        <a href="/booking?center_id={{ center.id }}&service_id={{ selected_service_id }}&mode=walkin" class="btn-secondary px-4 py-3 text-xs">
+          Walk-In
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Services & Google Map Split -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-7 surface-panel p-6">
+      <h2 class="font-display text-xl mb-4">
+        <span class="font-bold text-slate-950">Services</span>
+        <span class="font-light text-slate-400">&amp; Pricing.</span>
+      </h2>
+
+      {% if svc_list %}
+        <div class="space-y-2.5">
+          {% for s in svc_list %}
+            <div data-detail-service-id="{{ s.id }}"
+              class="cursor-pointer p-4 rounded-2xl border transition flex items-center justify-between gap-4 {% if s.id == selected_service_id %}border-blue-600 bg-blue-600/5 ring-1 ring-blue-500/30{% else %}border-slate-200 hover:border-violet-400{% endif %}">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-semibold text-slate-950">{{ s.name }}</h3>
+                  <span class="text-[11px] font-light text-slate-400 font-mono-num">{{ s.avg_duration_mins }}m</span>
+                </div>
+                {% if s.description %}
+                  <p class="text-xs font-light text-slate-500 mt-0.5">{{ s.description }}</p>
+                {% endif %}
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="text-sm font-bold font-mono-num" style="color:var(--sn-primary,#6C47FF);">
+                  ₹{{ "%.0f"|format(s.price or 0) }}{% if (s.price or 0) == 0 %}<span class="text-[11px] font-light text-slate-400"> Free</span>{% endif %}
+                </span>
+                <a href="/booking?center_id={{ center.id }}&service_id={{ s.id }}" class="btn-accent px-4 py-1.5 text-xs">Book</a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="py-6 text-center text-xs font-light text-slate-500">Standard slots available during booking.</div>
+      {% endif %}
+    </div>
+
+    <div class="lg:col-span-5 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg">
+          <span class="font-bold text-slate-950">Google</span>
+          <span class="font-light text-slate-400">Maps.</span>
+        </h2>
+        <a href="{{ center.google_links.search_url }}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium hover:underline" style="color:var(--sn-primary,#6C47FF);">
+          Open ↗
+        </a>
+      </div>
+
+      <div class="h-60 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+        <iframe
+          title="Google Map for {{ center.name }}"
+          src="{{ center.google_links.embed_query_url }}"
+          class="w-full h-full border-0"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen>
+        </iframe>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <a href="{{ center.google_links.directions_url }}" target="_blank" rel="noopener noreferrer" class="btn-accent py-2.5 px-3 text-center inline-flex items-center justify-center gap-1.5">
+          <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+          <span>Google Directions</span>
+        </a>
+        <a href="{{ center.google_links.streetview_url }}" target="_blank" rel="noopener noreferrer" class="btn-secondary py-2.5 px-3 text-center inline-flex items-center justify-center gap-1.5">
+          <i data-lucide="eye" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span>Street View</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Verified Customer Reviews & Submit Feedback -->
+  <div id="reviews" class="surface-panel p-6 sm:p-7 space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Customer Feedback</span>
+        <h2 class="font-display text-xl font-bold text-slate-950 mt-0.5">Reviews &amp; Ratings ({{ reviews|length }})</h2>
+      </div>
+      {% if center.review_count %}
+      <div class="px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold font-mono-num">
+        ★ {{ "%.1f"|format(center.rating) }} / 5.0
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-7 space-y-3">
+        {% if reviews %}
+          {% for rv in reviews %}
+          <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="text-slate-950 text-sm">{{ rv.user_name }}</strong>
+                {% if rv.is_verified_visit %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">Verified Visit</span>
+                {% endif %}
+              </div>
+              <span class="font-mono-num font-bold text-amber-600">★ {{ rv.rating }}.0</span>
+            </div>
+            {% if rv.comment %}
+            <p class="text-slate-600 leading-relaxed">{{ rv.comment }}</p>
+            {% endif %}
+            <div class="font-mono-num text-[10px] text-slate-400">{{ rv.created_at }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-500">
+            No customer reviews yet. Share your experience after your visit!
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="lg:col-span-5 p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+        <h3 class="font-display text-base font-bold text-slate-950">Rate This Provider</h3>
+        {% if current_user %}
+        <form method="POST" action="{{ url_for('add_review', center_id=center.id) }}" class="space-y-3 text-xs">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Rating</label>
+            <select name="rating" class="sms-input px-3 py-2 text-xs">
+              <option value="5">★★★★★ — 5 / 5 Excellent</option>
+              <option value="4">★★★★ — 4 / 5 Good</option>
+              <option value="3">★★★ — 3 / 5 Average</option>
+              <option value="2">★★ — 2 / 5 Fair</option>
+              <option value="1">★ — 1 / 5 Poor</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Comment</label>
+            <textarea name="comment" rows="3" placeholder="How was wait time accuracy &amp; service quality?" class="sms-input px-3 py-2 text-xs w-full"></textarea>
+          </div>
+          <button type="submit" class="btn-accent w-full py-2.5 text-xs">Submit Review</button>
+        </form>
+        {% else %}
+        <p class="text-xs text-slate-500">Sign in to share your verified experience and rating.</p>
+        <a href="{{ url_for('login', next=url_for('service_details', center_id=center.id) ~ '#reviews') }}" class="btn-accent block text-center py-2.5 text-xs">Sign In to Review</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

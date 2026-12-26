@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block title %}Wallet &amp; Spend — SlotNow{% endblock %}
+{% block content %}
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <!-- Header -->
+  <div class="surface-panel p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Personal Wallet · Service Spend Ledger</span>
+      <h1 class="font-display text-3xl text-slate-950">
+        <span class="font-bold">Service</span> <span class="font-light text-slate-400">Wallet.</span>
+      </h1>
+      <p class="text-xs text-slate-500">Monthly service spend analytics, online vs counter breakdown, refunds, searchable history, and downloadable receipts.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <a href="{{ url_for('appointments') }}" class="btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+        <i data-lucide="qr-code" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+        <span>My QR Passes ({{ active_count }})</span>
+      </a>
+      <a href="{{ url_for('booking') }}" class="btn-accent px-4 py-2 text-xs">+ Book Slot</a>
+    </div>
+  </div>
+
+  <!-- Primary Purple Hero Spend Banner (Mockup-aligned — NO fictional withdrawable balance) -->
+  <div class="rounded-3xl p-6 sm:p-7 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md"
+       style="background:linear-gradient(135deg,#7B58FF 0%,#5835E8 100%);">
+    <div class="space-y-1">
+      <div class="inline-flex items-center gap-2 text-xs font-semibold text-violet-100">
+        <i data-lucide="wallet" class="w-4 h-4"></i>
+        <span>SlotNow Service Wallet · Completed Spend Summary</span>
+      </div>
+      <div class="text-4xl font-extrabold font-mono-num tracking-tight">₹{{ '%.0f'|format(total) }}</div>
+      <div class="text-xs text-violet-100">Current month spend: <strong class="font-mono-num">₹{{ '%.0f'|format(this_month_spend) }}</strong> · Completed visits: {{ completed|length }}</div>
+    </div>
+    <div class="flex items-center gap-2 bg-white/15 backdrop-blur px-4 py-3 rounded-2xl text-xs">
+      <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+      <span>Transaction tracker only (no withdrawable cash balance)</span>
+    </div>
+  </div>
+
+  <!-- 4 Summary Flashcards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Completed Spend</span>
+        <span class="sn-kpi-icon"><i data-lucide="check-circle-2"></i></span>
+      </div>
+      <div class="text-3xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">₹{{ '%.0f'|format(total) }}</div>
+      <div class="text-[11px] text-slate-500">{{ completed|length }} finished services</div>
+    </div>
+
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Paid Online</span>
+        <span class="sn-kpi-icon"><i data-lucide="credit-card"></i></span>
+      </div>
+      <div class="text-3xl font-extrabold font-mono-num text-slate-950">₹{{ '%.0f'|format(online_total) }}</div>
+      <div class="text-[11px] text-slate-500">Prepaid online passes</div>
+    </div>
+
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Paid at Shop</span>
+        <span class="sn-kpi-icon"><i data-lucide="banknote"></i></span>
+      </div>
+      <div class="text-3xl font-extrabold font-mono-num text-slate-950">₹{{ '%.0f'|format(shop_total) }}</div>
+      <div class="text-[11px] text-slate-500">Counter cash / UPI</div>
+    </div>
+
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Refunds &amp; Cancelled</span>
+        <span class="sn-kpi-icon"><i data-lucide="rotate-ccw"></i></span>
+      </div>
+      <div class="text-3xl font-extrabold font-mono-num text-slate-950">₹{{ '%.0f'|format(refunds_total) }}</div>
+      <div class="text-[11px] text-slate-500">{{ total_all_count }} total bookings logged</div>
+    </div>
+  </div>
+
+  <!-- Category Spending & Monthly Chart Row -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-5 space-y-6">
+      <!-- Category Progress Bars (Mockup-aligned) -->
+      <div class="surface-panel p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-lg font-bold text-slate-950">Spending by Category</h2>
+          <span class="text-[11px] font-mono-num text-slate-400">₹{{ '%.0f'|format(total) }} total</span>
+        </div>
+        {% if cat_breakdown %}
+          {% set max_cat = cat_breakdown[0][1] if cat_breakdown[0][1] > 0 else 1 %}
+          <div class="space-y-3">
+            {% for cname, amt in cat_breakdown %}
+            <div class="space-y-1 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-700">{{ cname }}</span>
+                <strong class="font-mono-num text-slate-950">₹{{ '%.0f'|format(amt) }}</strong>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full" style="width:{{ [((amt / max_cat) * 100)|round, 6]|max }}%;background:var(--sn-primary,#6C47FF);"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="pt-3 border-t border-slate-200/70">
+            <canvas id="walletCatChart" height="170"></canvas>
+          </div>
+        {% else %}
+          <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/70 text-center text-xs text-slate-500">
+            No completed spend recorded yet. Complete a visit to populate category analytics.
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="surface-panel p-6 space-y-3">
+        <h2 class="font-display text-lg font-bold text-slate-950">Monthly Spend</h2>
+        {% if months %}
+        <div class="space-y-2">
+          {% for month, amount in months %}
+          <div class="p-3 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex items-center justify-between text-xs">
+            <span class="font-mono-num font-bold text-slate-700">{{ month }}</span>
+            <strong class="font-mono-num text-sm font-extrabold" style="color:var(--sn-primary,#6C47FF);">₹{{ '%.0f'|format(amount) }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-5 rounded-2xl bg-slate-50 text-center text-xs text-slate-500">No completed monthly records yet.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Searchable Transaction Passbook + Downloadable Receipts -->
+    <div class="lg:col-span-7 surface-panel p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-display text-lg font-bold text-slate-950">Transaction History ({{ rows|length }})</h2>
+        <span class="text-[11px] text-slate-500">Search &amp; download booking receipts</span>
+      </div>
+
+      <form method="GET" action="{{ url_for('wallet') }}" class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+        <input type="text" name="q" value="{{ q_filter }}" placeholder="Search ref, service, provider..." class="sms-input sm:col-span-6 px-3 py-2 text-xs" />
+        <select name="mode" class="sms-input sm:col-span-4 px-3 py-2 text-xs">
+          <option value="all" {% if mode_filter == 'all' %}selected{% endif %}>All Modes</option>
+          <option value="online_prepaid" {% if mode_filter == 'online_prepaid' %}selected{% endif %}>Paid Online</option>
+          <option value="pay_at_shop" {% if mode_filter == 'pay_at_shop' %}selected{% endif %}>Paid at Shop</option>
+          <option value="cancelled" {% if mode_filter == 'cancelled' %}selected{% endif %}>Cancelled / Refund</option>
+        </select>
+        <button type="submit" class="btn-accent sm:col-span-2 py-2 text-xs">Filter</button>
+      </form>
+
+      {% if rows %}
+      <div class="space-y-3">
+        {% for row in rows %}
+        <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono-num text-xs font-bold" style="color:var(--sn-primary,#6C47FF);">{{ row.booking_ref }}</span>
+              {% if row.token_number %}
+              <span class="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-800">{{ row.token_number }}</span>
+              {% endif %}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">
+                {{ 'Online Prepaid' if row.payment_mode == 'online_prepaid' else 'Pay at Shop' }}
+              </span>
+            </div>
+            <div class="font-bold text-sm text-slate-950 truncate">{{ row.service_name }}</div>
+            <div class="text-xs text-slate-500 truncate">{{ row.center_name }} · {{ row.category_name }} · {{ row.appointment_date }} {{ row.appointment_time }}</div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="text-right">
+              <div class="font-mono-num text-base font-extrabold text-slate-950">₹{{ '%.0f'|format(row.price) }}</div>
+              <span class="status-badge {% if row.status in ('Confirmed', 'Completed') %}status-low{% elif row.status == 'Cancelled' %}status-peak{% else %}status-busy{% endif %}">
+                {{ row.status }}
+              </span>
+            </div>
+            <a href="/appointments/{{ row.id }}/receipt" class="btn-secondary px-3 py-1.5 text-xs">Receipt ↗</a>
+            {% if row.status == 'Completed' and row.center_id not in reviewed_ids %}
+            <a href="{{ url_for('service_details', center_id=row.center_id) }}#reviews" class="btn-secondary px-3 py-1.5 text-xs">★ Rate</a>
+            {% else %}
+            <a href="{{ url_for('booking', center_id=row.center_id, service_id=row.service_id) }}" class="btn-secondary px-3 py-1.5 text-xs">Rebook</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-8 rounded-2xl bg-slate-50 border border-slate-200/70 text-center space-y-2">
+        <div class="font-bold text-sm text-slate-900">No matching wallet transactions</div>
+        <a href="{{ url_for('services') }}" class="btn-accent px-4 py-2 text-xs inline-block">Explore Providers</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if cat_breakdown %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const ctx = document.getElementById("walletCatChart");
+  if (!ctx || !window.Chart) return;
+  const labels = {{ cat_breakdown | map(attribute=0) | list | tojson }};
+  const values = {{ cat_breakdown | map(attribute=1) | list | tojson }};
+  new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: ["#6C47FF", "#8B6DFF", "#A994FF", "#C4B5FD", "#10B981", "#F59E0B", "#64748B"],
+        borderWidth: 0
+      }]
+    },
+    options: { plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } }, cutout: "62%" }
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

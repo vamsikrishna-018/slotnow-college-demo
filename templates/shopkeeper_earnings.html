@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Shopkeeper Earnings — SlotNow 5.0{% endblock %}
+{% block content %}
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  {% if not active_center %}
+  <div class="surface-panel p-10 text-center space-y-3">
+    <h1 class="font-display text-2xl font-bold">No Business Assigned</h1>
+    <p class="text-sm text-slate-500">Your account is not linked to any provider yet.</p>
+  </div>
+  {% else %}
+
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Financial Ledger</span>
+      <h1 class="font-display text-3xl tracking-tight text-slate-950 mt-0.5">
+        <span class="font-bold">Earnings</span> <span class="font-light text-slate-400">&amp; Ledger.</span>
+      </h1>
+      <p class="text-xs text-slate-500 mt-1">
+        {{ active_center.name }} · Rule: <strong>{{ summary.commission_rule_label }}</strong> · Next Settlement: <strong>{{ summary.next_scheduled_settlement }}</strong>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      {% if owned_centers|length > 1 %}
+      <form method="GET" action="{{ url_for('shopkeeper_earnings') }}">
+        <select name="provider_id" onchange="this.form.submit()" class="sms-input px-3 py-2 text-xs">
+          {% for oc in owned_centers %}
+            <option value="{{ oc.id }}" {% if oc.id == active_center.id %}selected{% endif %}>{{ oc.name }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      {% endif %}
+      <a href="{{ url_for('shopkeeper_export_earnings_csv', provider_id=active_center.id, start_date=filters.start_date, end_date=filters.end_date, payment_mode=filters.payment_mode, settlement_status=filters.settlement_status) }}"
+         class="btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+        <i data-lucide="download" class="w-3.5 h-3.5 text-blue-600"></i>
+        <span>Export CSV</span>
+      </a>
+      <a href="{{ url_for('shopkeeper_settlements', provider_id=active_center.id) }}" class="btn-accent px-4 py-2 text-xs">Settlement Centre →</a>
+    </div>
+  </div>
+
+  <!-- 4 Clean Easy-to-Understand Financial Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Bookings Value</div>
+      <div class="text-2xl font-extrabold font-mono-num text-slate-950">{{ summary.gross_paise|inr }}</div>
+      <p class="text-xs text-slate-500">Platform commission: <strong class="font-mono-num text-slate-800">{{ summary.commission_paise|inr }}</strong></p>
+    </div>
+
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Your Take-Home Earnings</div>
+      <div class="text-2xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ summary.net_paise|inr }}</div>
+      <p class="text-xs text-slate-500">Commission rule: <strong class="text-slate-800">{{ summary.commission_rule_label }}</strong></p>
+    </div>
+
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pending Online Payout</div>
+      <div class="text-2xl font-extrabold font-mono-num text-slate-950">{{ summary.pending_online_payout_paise|inr }}</div>
+      <p class="text-xs text-slate-500">Next cycle: <strong class="text-slate-800">{{ summary.next_scheduled_settlement }}</strong></p>
+    </div>
+
+    <div class="surface-panel p-5 space-y-1.5">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Settled &amp; Cash Dues</div>
+      <div class="text-2xl font-extrabold font-mono-num text-slate-950">{{ summary.total_settled_paise|inr }}</div>
+      <p class="text-xs text-slate-500">Unpaid cash dues: <strong class="font-mono-num text-amber-700">{{ summary.outstanding_dues_paise|inr }}</strong></p>
+    </div>
+  </div>
+
+  <!-- Interactive Chart Panel -->
+  <div class="surface-panel p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Earnings Performance</h2>
+        <p class="text-xs text-slate-500">Gross revenue vs platform commission vs net earnings.</p>
+      </div>
+      <div class="flex items-center gap-1.5 p-1 rounded-full bg-slate-100 text-xs">
+        {% for g in ['daily', 'weekly', 'monthly'] %}
+        <button type="button" data-sk-granularity="{{ g }}" data-provider-id="{{ active_center.id }}"
+          class="px-3.5 py-1.5 rounded-full font-semibold transition {% if chart_series.granularity == g %}bg-blue-600 text-white shadow-sm{% else %}text-slate-600{% endif %}">
+          {{ g|capitalize }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+    <div id="sk-chart-loading" class="hidden h-64 rounded-2xl bg-slate-100 animate-pulse"></div>
+    <div id="sk-chart-error" class="hidden p-4 rounded-2xl bg-rose-500/10 text-rose-600 text-xs">Unable to load chart data right now.</div>
+    <div id="sk-chart-empty" class="{% if chart_series.labels %}hidden{% endif %} p-8 text-center text-xs text-slate-500">
+      Complete a booking to generate earnings chart trends.
+    </div>
+    <div class="relative h-64 {% if not chart_series.labels %}hidden{% endif %}" id="sk-chart-wrap">
+      <canvas id="shopkeeperEarningsChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Filters + Transaction Ledger Table -->
+  <div class="surface-panel p-6 space-y-4">
+    <form method="GET" action="{{ url_for('shopkeeper_earnings') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end text-xs">
+      <input type="hidden" name="provider_id" value="{{ active_center.id }}" />
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+        <input type="date" name="start_date" value="{{ filters.start_date }}" class="sms-input px-3 py-2 text-xs" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+        <input type="date" name="end_date" value="{{ filters.end_date }}" class="sms-input px-3 py-2 text-xs" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Payment Mode</label>
+        <select name="payment_mode" class="sms-input px-3 py-2 text-xs">
+          <option value="all" {% if filters.payment_mode == 'all' %}selected{% endif %}>All Modes</option>
+          <option value="online_prepaid" {% if filters.payment_mode == 'online_prepaid' %}selected{% endif %}>Online Prepaid</option>
+          <option value="pay_at_shop" {% if filters.payment_mode == 'pay_at_shop' %}selected{% endif %}>Pay at Shop</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Settlement Status</label>
+        <select name="settlement_status" class="sms-input px-3 py-2 text-xs">
+          <option value="all" {% if filters.settlement_status == 'all' %}selected{% endif %}>All Statuses</option>
+          <option value="pending" {% if filters.settlement_status == 'pending' %}selected{% endif %}>Pending Payout</option>
+          <option value="processing" {% if filters.settlement_status == 'processing' %}selected{% endif %}>Processing</option>
+          <option value="settled" {% if filters.settlement_status == 'settled' %}selected{% endif %}>Settled</option>
+          <option value="dues_outstanding" {% if filters.settlement_status == 'dues_outstanding' %}selected{% endif %}>Dues Outstanding</option>
+          <option value="dues_adjusted" {% if filters.settlement_status == 'dues_adjusted' %}selected{% endif %}>Dues Adjusted</option>
+        </select>
+      </div>
+      <div class="lg:col-span-2 flex gap-2">
+        <button type="submit" class="btn-accent flex-1 py-2 px-4 text-xs">Apply Filters</button>
+        <a href="{{ url_for('shopkeeper_earnings', provider_id=active_center.id) }}" class="btn-secondary py-2 px-3 text-xs">Reset</a>
+      </div>
+    </form>
+
+    {% if ledger_rows %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+            <th class="py-2.5 px-3">Date &amp; Time</th>
+            <th class="py-2.5 px-3">Booking ID</th>
+            <th class="py-2.5 px-3">Token</th>
+            <th class="py-2.5 px-3">Service Name</th>
+            <th class="py-2.5 px-3">Payment Mode</th>
+            <th class="py-2.5 px-3">Gross Amount</th>
+            <th class="py-2.5 px-3">Commission</th>
+            <th class="py-2.5 px-3">Net Earnings</th>
+            <th class="py-2.5 px-3">Settlement Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200/60">
+          {% for row in ledger_rows %}
+          <tr>
+            <td class="py-3 px-3 font-mono-num">{{ row.completed_at }}</td>
+            <td class="py-3 px-3 font-mono-num font-bold" style="color:var(--sn-primary,#6C47FF);">{{ row.booking_ref }}</td>
+            <td class="py-3 px-3 font-mono-num">{{ row.token_number }}</td>
+            <td class="py-3 px-3 font-semibold">{{ row.service_name }}</td>
+            <td class="py-3 px-3">{{ 'Online Prepaid' if row.payment_mode == 'online_prepaid' else 'Pay at Shop' }}</td>
+            <td class="py-3 px-3 font-mono-num font-bold text-slate-900">{{ row.gross_amount_paise|inr }}</td>
+            <td class="py-3 px-3 font-mono-num text-slate-600">
+              {{ row.commission_amount_paise|inr }}
+              <span class="block text-[10px] text-slate-400">{{ row.snapshot_obj.label if row.snapshot_obj else '' }}</span>
+            </td>
+            <td class="py-3 px-3 font-mono-num font-bold" style="color:var(--sn-primary,#6C47FF);">{{ row.net_shopkeeper_earnings_paise|inr }}</td>
+            <td class="py-3 px-3">
+              <span class="status-badge {% if row.settlement_status in ('settled', 'dues_adjusted') %}status-low{% elif row.settlement_status == 'dues_outstanding' %}status-peak{% elif row.settlement_status == 'processing' %}status-normal{% else %}status-busy{% endif %}">
+                {{ row.settlement_status|replace('_', ' ')|title }}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagination.total_pages > 1 %}
+    <div class="flex items-center justify-between pt-3 border-t border-slate-200 text-xs">
+      <span class="text-slate-500">Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total }} entries)</span>
+      <div class="flex gap-2">
+        {% if pagination.page > 1 %}
+        <a href="{{ url_for('shopkeeper_earnings', provider_id=active_center.id, page=pagination.page - 1, start_date=filters.start_date, end_date=filters.end_date, payment_mode=filters.payment_mode, settlement_status=filters.settlement_status) }}" class="btn-secondary px-3 py-1.5 text-xs">← Prev</a>
+        {% endif %}
+        {% if pagination.page < pagination.total_pages %}
+        <a href="{{ url_for('shopkeeper_earnings', provider_id=active_center.id, page=pagination.page + 1, start_date=filters.start_date, end_date=filters.end_date, payment_mode=filters.payment_mode, settlement_status=filters.settlement_status) }}" class="btn-secondary px-3 py-1.5 text-xs">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="p-10 text-center text-xs text-slate-500">No ledger transactions matched these filters.</div>
+    {% endif %}
+  </div>
+
+  <script>
+    window.SHOPKEEPER_CHART_SERIES = {{ chart_series | tojson }};
+  </script>
+  {% endif %}
+</section>
+
+{% endblock %}

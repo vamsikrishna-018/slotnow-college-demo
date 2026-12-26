@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — SlotNow{% endblock %}
+{% block content %}
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <!-- Header & Period / Scope Filter Controls -->
+  <div class="surface-panel p-6 space-y-5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-widest inline-flex items-center gap-2" style="color:var(--sn-primary,#6C47FF);">
+            <span class="live-dot"></span>
+            Admin Console · Analytics &amp; Operations
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 font-mono-num">{{ stats.genuine_appointments }} genuine</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ stats.demo_appointments }} demo</span>
+        </div>
+        <div class="pm-kicker">SlotNow admin</div>
+        <h1 class="font-display text-2xl sm:text-3xl text-slate-950">
+          <span class="font-bold">Admin Dashboard.</span>
+          <span class="font-light text-slate-400">Platform Pulse &amp; Controls</span>
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Period Pills -->
+        <div class="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100 text-xs">
+          {% for p in ['daily', 'weekly', 'monthly'] %}
+          <a href="{{ url_for('admin_dashboard', period=p, scope=analytics.scope) }}"
+             class="px-3 py-1.5 rounded-full font-semibold transition {% if analytics.period == p %}text-white shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}"
+             {% if analytics.period == p %}style="background:var(--sn-primary,#6C47FF);"{% endif %}>
+            {{ p|capitalize }}
+          </a>
+          {% endfor %}
+        </div>
+
+        <!-- Genuine / Demo Scope Pills -->
+        <div class="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100 text-xs">
+          {% for sc_val, sc_lbl in [('all', 'All Data'), ('genuine', 'Genuine'), ('demo', 'Demo')] %}
+          <a href="{{ url_for('admin_dashboard', period=analytics.period, scope=sc_val) }}"
+             class="px-3 py-1.5 rounded-full font-semibold transition {% if analytics.scope == sc_val %}bg-white text-slate-950 shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+            {{ sc_lbl }}
+          </a>
+          {% endfor %}
+        </div>
+
+        <a href="{{ url_for('admin_payouts_page') }}" class="btn-secondary px-3.5 py-2 text-xs">Payouts ({{ stats.pending_payout_requests }})</a>
+        <a href="{{ url_for('admin_onboarding_page') }}" class="btn-accent px-3.5 py-2 text-xs">Onboarding ({{ stats.pending_onboarding }})</a>
+      </div>
+    </div>
+
+    <!-- 4 Primary KPI Flashcards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div class="p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Network Scale</span>
+          <span class="sn-kpi-icon"><i data-lucide="building-2"></i></span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num tracking-tight text-slate-950">{{ stats.total_centers }}</div>
+        <div class="text-[11px] font-semibold text-slate-500 font-mono-num">
+          {{ stats.genuine_centers }} core · {{ stats.demo_centers }} demo · {{ stats.total_customers }} users
+        </div>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Today &amp; Active</span>
+          <span class="sn-kpi-icon"><i data-lucide="calendar-days"></i></span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num tracking-tight text-slate-950">{{ stats.todays_appointments }}</div>
+        <div class="text-[11px] font-semibold text-slate-500 font-mono-num">
+          {{ stats.pending_appointments }} active queue passes · {{ stats.open_tickets }} open tickets
+        </div>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Completions ({{ analytics.period }})</span>
+          <span class="sn-kpi-icon" style="background:#fff;color:#047857;"><i data-lucide="check-circle-2"></i></span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num tracking-tight text-emerald-700">{{ analytics.completion_rate }}%</div>
+        <div class="text-[11px] font-semibold text-emerald-800/80 font-mono-num">
+          {{ analytics.scoped_completed }} done · {{ analytics.cancellation_rate }}% cancelled ({{ analytics.scoped_total }} total)
+        </div>
+      </div>
+
+      <div class="p-5 rounded-2xl border border-violet-200/80 space-y-2" style="background:var(--sn-primary-soft,#F1EDFF);">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">Platform Income</span>
+          <span class="sn-kpi-icon" style="background:#fff;"><i data-lucide="wallet"></i></span>
+        </div>
+        <div class="text-3xl font-extrabold font-mono-num tracking-tight" style="color:var(--sn-primary,#6C47FF);">{{ finance_overview.total_platform_revenue_paise|inr }}</div>
+        <div class="text-[11px] font-semibold text-slate-600 font-mono-num">
+          Genuine {{ finance_overview.genuine_totals.total_platform_revenue_paise|inr }} · Demo {{ finance_overview.demo_totals.total_platform_revenue_paise|inr }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trend Chart + Appointment Statistics & Peak Hours -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-8 surface-panel p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display text-lg font-bold text-slate-950">Booking Trends ({{ analytics.period|capitalize }} · {{ analytics.scope|capitalize }})</h2>
+          <p class="text-xs text-slate-500">Live appointments computed strictly from database records.</p>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] font-semibold">
+          <span class="inline-flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-full" style="background:var(--sn-primary,#6C47FF);"></span>Total</span>
+          <span class="inline-flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Completed</span>
+          <span class="inline-flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Cancelled</span>
+        </div>
+      </div>
+
+      {% if analytics.trend_labels %}
+      <div class="h-64">
+        <canvas id="admin-booking-trend-chart"></canvas>
+      </div>
+      {% else %}
+      <div class="p-10 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">No appointments recorded for this scope yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="lg:col-span-4 surface-panel p-6 space-y-5">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Appointment statistics</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Distribution across statuses &amp; peak hours</p>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <div class="flex justify-between font-semibold mb-1">
+            <span class="text-slate-700">Completed</span>
+            <span class="font-mono-num text-emerald-700">{{ stats.completed_appointments }} / {{ stats.total_appointments }}</span>
+          </div>
+          <meter class="w-full h-2" min="0" max="{{ [stats.total_appointments, 1]|max }}" value="{{ stats.completed_appointments }}"></meter>
+        </div>
+        <div>
+          <div class="flex justify-between font-semibold mb-1">
+            <span class="text-slate-700">Active / Scheduled</span>
+            <span class="font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ stats.pending_appointments }}</span>
+          </div>
+          <meter class="w-full h-2" min="0" max="{{ [stats.total_appointments, 1]|max }}" value="{{ stats.pending_appointments }}"></meter>
+        </div>
+        <div>
+          <div class="flex justify-between font-semibold mb-1">
+            <span class="text-slate-700">Cancelled</span>
+            <span class="font-mono-num text-rose-600">{{ stats.cancelled_appointments }}</span>
+          </div>
+          <meter class="w-full h-2" min="0" max="{{ [stats.total_appointments, 1]|max }}" value="{{ stats.cancelled_appointments }}"></meter>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200/80 space-y-2.5">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Peak Hours (Top Demand)</div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          {% for ph in analytics.peak_hours[:6] %}
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+            <span class="font-mono-num font-bold text-slate-800">{{ ph.hour_label }}</span>
+            <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 font-mono-num font-bold" style="color:var(--sn-primary,#6C47FF);">{{ ph.count }}</span>
+          </div>
+          {% else %}
+          <div class="col-span-2 text-slate-400 text-xs">No hourly distribution data yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- City-Wise & Category Performance Analytics -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">City-Wise Analytics</h2>
+        <span class="text-[11px] text-slate-500 font-semibold">Top 10 Active Cities</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200/80 text-[10px] font-bold uppercase text-slate-500">
+              <th class="py-2 px-2">City</th>
+              <th class="py-2 px-2">Centers</th>
+              <th class="py-2 px-2">Bookings</th>
+              <th class="py-2 px-2">Completed</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200/70">
+            {% for city in analytics.city_analytics %}
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-2.5 px-2 font-bold text-slate-900">{{ city.city }} <span class="text-slate-400 font-normal">· {{ city.state }}</span></td>
+              <td class="py-2.5 px-2 font-mono-num text-slate-700">{{ city.centers_count }}</td>
+              <td class="py-2.5 px-2 font-mono-num font-bold" style="color:var(--sn-primary,#6C47FF);">{{ city.bookings_count }}</td>
+              <td class="py-2.5 px-2 font-mono-num text-emerald-700">{{ city.completed_count or 0 }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="py-6 text-center text-slate-400">No city metrics found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Category Performance</h2>
+        <a href="{{ url_for('admin_income_dashboard') }}" class="text-xs font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Income Ledger →</a>
+      </div>
+      <div class="space-y-3 text-xs">
+        {% set max_cat = [stats.total_appointments, 1]|max %}
+        {% for cat in analytics.category_performance %}
+        <div class="space-y-1">
+          <div class="flex items-center justify-between font-semibold">
+            <span class="text-slate-900">{{ cat.name }}</span>
+            <span class="font-mono-num text-slate-600">{{ cat.count }} bookings · <strong class="text-slate-950">{{ (cat.gross_paise or 0)|inr }}</strong></span>
+          </div>
+          <meter class="w-full h-2" min="0" max="{{ max_cat }}" value="{{ cat.count }}"></meter>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Vendor Overview + Payout Requests + Today's Active Passes -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Vendor overview</h2>
+        <a href="{{ url_for('admin_vendors_page') }}" class="text-xs font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">All Vendors ({{ stats.total_centers }}) →</a>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        {% for c in centers[:6] %}
+        <a href="{{ url_for('admin_vendor_profile', center_id=c.id) }}" class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 hover:border-violet-200 transition">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <strong class="text-slate-950 truncate">{{ c.name }}</strong>
+              {% if c.is_demo_location and c.id > 13 %}
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-200 text-slate-700">Demo</span>
+              {% endif %}
+            </div>
+            <div class="text-slate-500 mt-0.5">{{ c.category_name }} · {{ c.city }} · Wait ~{{ (c.wait_metrics.estimated_wait_mins if c.wait_metrics else 15) }}m</div>
+          </div>
+          <span class="status-badge {% if c.vendor_status == 'active' %}status-low{% else %}status-busy{% endif %} shrink-0">{{ (c.vendor_status or 'active')|title }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="lg:col-span-6 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Payout requests</h2>
+        <a href="{{ url_for('admin_payouts_page') }}" class="text-xs font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Manage Payouts →</a>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        {% for pr in payout_requests[:5] %}
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <strong class="font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ pr.request_ref }}</strong>
+              <span class="font-bold text-slate-950">{{ pr.provider_name }}</span>
+              {% if pr.is_demo %}<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-200 text-slate-700">Demo</span>{% endif %}
+            </div>
+            <div class="font-mono-num text-slate-500 mt-0.5">Net {{ pr.requested_net_paise|inr }} · Mode {{ pr.payout_mode|replace('_',' ')|title }}</div>
+          </div>
+          <span class="status-badge {% if pr.status == 'approved' %}status-low{% elif pr.status == 'rejected' %}status-peak{% else %}status-normal{% endif %}">{{ pr.status|title }}</span>
+        </div>
+        {% else %}
+        <div class="p-6 text-center text-slate-400">No payout requests logged yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Today's Active Passes with QR Verification -->
+  <div class="surface-panel p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Today's Active Passes</h2>
+        <p class="text-xs text-slate-500">Live floor tokens &amp; mobile-scannable QR passes across flagship service centers.</p>
+      </div>
+      <a href="{{ url_for('admin_appointments_page') }}" class="btn-secondary px-3.5 py-1.5 text-xs">All Appointments →</a>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {% for c in centers[:6] %}
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-xs text-slate-950 truncate">{{ c.name }}</div>
+          <span class="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">{{ c.active_floor_apts|length }} active</span>
+        </div>
+        {% if c.active_floor_apts %}
+          {% for p in c.active_floor_apts[:2] %}
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200/70 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-mono-num text-xs font-extrabold" style="color:var(--sn-primary,#6C47FF);">{{ p.token_number }}</div>
+              <div class="text-[11px] font-semibold text-slate-800 truncate">{{ p.service_name }}</div>
+              <div class="text-[10px] text-slate-500 font-mono-num">{{ p.booking_ref }} · {{ p.appointment_time }}</div>
+            </div>
+            <div class="shrink-0 bg-white rounded-lg border border-slate-200 p-1">
+              {{ p | token_qr(52) | safe }}
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-[11px] text-slate-400 py-4 text-center">No active passes on floor.</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if analytics.trend_labels %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var el = document.getElementById("admin-booking-trend-chart");
+  if (!el || typeof Chart === "undefined") return;
+  new Chart(el.getContext("2d"), {
+    type: "bar",
+    data: {
+      labels: {{ analytics.trend_labels | tojson }},
+      datasets: [
+        {
+          label: "Total Bookings",
+          data: {{ analytics.trend_bookings | tojson }},
+          backgroundColor: "rgba(108, 71, 255, 0.22)",
+          borderColor: "#6C47FF",
+          borderWidth: 2,
+          borderRadius: 6
+        },
+        {
+          label: "Completed",
+          data: {{ analytics.trend_completed | tojson }},
+          backgroundColor: "rgba(16, 185, 129, 0.72)",
+          borderRadius: 6
+        },
+        {
+          label: "Cancelled",
+          data: {{ analytics.trend_cancelled | tojson }},
+          backgroundColor: "rgba(244, 63, 94, 0.55)",
+          borderRadius: 6
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } } }
+      }
+    }
+  });
+});
+</script>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,303 @@
+{% if active_center %}
+<div class="surface-panel p-5 sm:p-6 space-y-4">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">
+        <i data-lucide="qr-code" class="w-4 h-4"></i>
+      </div>
+      <div>
+        <h2 class="font-display text-base font-bold text-slate-950">Verify Customer Token / Scan Pass QR</h2>
+        <span class="text-[11px] font-mono-num text-slate-500">Booking Ref · Token # · Camera QR · Image Upload</span>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full md:w-auto">
+      <input id="sk-verify-input" type="text" placeholder="BH-115 / APT-... / QR URL" class="sms-input px-3.5 py-2.5 text-xs w-full sm:w-56 font-mono-num" />
+      <button id="sk-verify-btn" type="button" class="btn-accent px-4 py-2.5 text-xs inline-flex items-center gap-1.5 shrink-0">
+        <i data-lucide="search-check" class="w-3.5 h-3.5"></i>
+        <span>Verify Pass</span>
+      </button>
+      <button id="sk-camera-scan-btn" type="button" class="btn-secondary px-3.5 py-2.5 text-xs inline-flex items-center gap-1.5 shrink-0">
+        <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+        <span>Scan QR</span>
+      </button>
+      <label class="btn-secondary px-3.5 py-2.5 text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer" title="Scan QR from photo or screenshot">
+        <i data-lucide="image-up" class="w-3.5 h-3.5"></i>
+        <span>Upload QR</span>
+        <input id="sk-qr-file-input" type="file" accept="image/*" capture="environment" class="hidden" />
+      </label>
+    </div>
+  </div>
+
+  <!-- Live Camera QR Scanner Panel (BarcodeDetector + Universal jsQR Fallback) -->
+  <div id="sk-camera-box" class="hidden rounded-2xl border border-violet-200 bg-slate-50 p-4 flex flex-col sm:flex-row items-center gap-4">
+    <div class="relative shrink-0">
+      <video id="sk-camera-video" autoplay playsinline muted class="w-52 h-40 rounded-xl bg-slate-950 object-cover border border-slate-200"></video>
+      <canvas id="sk-camera-canvas" class="hidden"></canvas>
+    </div>
+    <div class="space-y-2 text-xs flex-1">
+      <div class="font-bold text-slate-950">Point mobile or laptop camera at the customer's QR pass</div>
+      <p id="sk-camera-status" class="text-slate-600">Initializing camera stream...</p>
+      <div class="flex flex-wrap gap-2">
+        <button id="sk-camera-stop-btn" type="button" class="btn-secondary px-3.5 py-1.5 text-xs">Stop Camera</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Verification Result Area -->
+  <div id="sk-verify-result" class="hidden"></div>
+</div>
+
+<script>
+(function() {
+  if (window.__slotnowScannerInit) return;
+  window.__slotnowScannerInit = true;
+
+  const input = document.getElementById('sk-verify-input');
+  const btn = document.getElementById('sk-verify-btn');
+  const out = document.getElementById('sk-verify-result');
+  const camBtn = document.getElementById('sk-camera-scan-btn');
+  const fileInp = document.getElementById('sk-qr-file-input');
+  const camBox = document.getElementById('sk-camera-box');
+  const camVideo = document.getElementById('sk-camera-video');
+  const camCanvas = document.getElementById('sk-camera-canvas');
+  const camStatus = document.getElementById('sk-camera-status');
+  const camStop = document.getElementById('sk-camera-stop-btn');
+  const providerId = {{ active_center.id }};
+  const csrfToken = {{ csrf_token()|tojson }};
+  const statusUrl = {{ url_for('shopkeeper_update_appointment_status')|tojson }};
+  const payUrl = {{ url_for('shopkeeper_confirm_pay_at_shop')|tojson }};
+
+  if (!input || !btn || !out) return;
+
+  function esc(val) {
+    return String(val == null ? '' : val).replace(/[&<>"']/g, function(c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function actionForm(url, aptId, statusVal, label, cls, styleAttr) {
+    const csrfName = 'csrf_' + 'token';
+    const statusInput = statusVal ? '<input type="hidden" name="status" value="' + esc(statusVal) + '" />' : '';
+    return '<form method="POST" action="' + esc(url) + '">' +
+      '<input type="hidden" name="' + csrfName + '" value="' + esc(csrfToken) + '" />' +
+      '<input type="hidden" name="appointment_id" value="' + esc(aptId) + '" />' +
+      '<input type="hidden" name="next" value="' + esc(window.location.pathname + window.location.search) + '" />' +
+      statusInput +
+      '<button type="submit" class="' + cls + '" style="' + (styleAttr || '') + '">' + esc(label) + '</button>' +
+    '</form>';
+  }
+
+  function stateBannerStyle(scanState) {
+    if (scanState === 'valid') return { cls: 'bg-emerald-50 border-emerald-200 text-emerald-800', badge: 'Valid Pass' };
+    if (scanState === 'checked_in') return { cls: 'bg-amber-50 border-amber-200 text-amber-900', badge: 'Already Checked In' };
+    if (scanState === 'in_progress') return { cls: 'bg-violet-50 border-violet-200 text-violet-900', badge: 'In Service' };
+    if (scanState === 'completed') return { cls: 'bg-slate-100 border-slate-300 text-slate-800', badge: 'Already Completed' };
+    if (scanState === 'expired') return { cls: 'bg-amber-50 border-amber-300 text-amber-900', badge: 'Expired Date' };
+    return { cls: 'bg-rose-50 border-rose-200 text-rose-800', badge: 'Blocked / Cancelled' };
+  }
+
+  async function verifyCode(raw) {
+    const code = (raw || input.value || '').trim();
+    if (!code) {
+      out.classList.remove('hidden');
+      out.innerHTML = '<div class="p-4 rounded-2xl border border-amber-200 bg-amber-50 text-xs text-amber-800 font-semibold">Enter a Token # (e.g. BH-115), Booking Ref, or scan a QR pass first.</div>';
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const resp = await fetch('/api/shopkeeper/verify-token?provider_id=' + encodeURIComponent(providerId) + '&code=' + encodeURIComponent(code));
+      const data = await resp.json();
+      out.classList.remove('hidden');
+      if (!resp.ok || !data.appointment) {
+        out.innerHTML = '<div class="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-xs text-rose-700 font-semibold">' + esc(data.message || 'Pass not found or invalid signature.') + '</div>';
+        return;
+      }
+      const a = data.appointment;
+      const scanState = data.scan_state || 'valid';
+      const stInfo = stateBannerStyle(scanState);
+      const isDone = a.status === 'Completed' || a.status === 'Cancelled' || a.status === 'No Show';
+      const payLabel = a.payment_mode === 'online_prepaid' ? 'Online Prepaid' : 'Pay at Shop';
+      const payStLabel = (a.payment_status || 'pending').replace(/_/g, ' ');
+      const buttons = [];
+
+      if (data.can_check_in) {
+        buttons.push(actionForm(statusUrl, a.id, 'Checked In', 'Check In Customer', 'btn-accent px-4 py-2 text-xs', ''));
+      }
+      if (!isDone) {
+        buttons.push(actionForm(statusUrl, a.id, 'Completed', 'Complete Token', 'px-4 py-2 rounded-xl text-xs font-bold text-white shadow-xs', 'background:var(--sn-primary,#6C47FF);'));
+        buttons.push(actionForm(statusUrl, a.id, 'Cancelled', 'Cancel Token', 'px-3.5 py-2 rounded-xl text-xs font-bold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50', ''));
+      }
+      if (a.payment_mode === 'pay_at_shop' && a.payment_status === 'pending' && !isDone) {
+        buttons.push(actionForm(payUrl, a.id, '', 'Mark Cash Paid', 'px-3.5 py-2 rounded-xl text-xs font-semibold', 'background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);'));
+      }
+      if (a.qr_verify_url) {
+        buttons.push('<a href="' + esc(a.qr_verify_url) + '" class="btn-secondary px-3.5 py-2 text-xs">Open Pass View →</a>');
+      }
+
+      out.innerHTML =
+        '<div class="p-4 rounded-2xl border space-y-3 ' + stInfo.cls + '">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">' +
+            '<span>' + esc(data.scan_message || 'Verified pass.') + '</span>' +
+            '<span class="px-2.5 py-0.5 rounded-full bg-white border border-current text-[10px] uppercase tracking-wider">' + esc(stInfo.badge) + '</span>' +
+          '</div>' +
+          '<div class="p-4 rounded-2xl bg-white border border-slate-200/80 flex flex-col gap-3.5 text-slate-900">' +
+            '<div class="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">' +
+              '<div class="p-2 rounded-xl bg-white border border-slate-200 shrink-0 self-start" id="sk-match-qr"></div>' +
+              '<div class="space-y-1 min-w-0 flex-1 text-xs">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                  '<span class="font-mono-num text-sm font-extrabold text-slate-950">' + esc(a.token_number || a.booking_ref) + '</span>' +
+                  '<span class="font-mono-num text-xs font-bold" style="color:var(--sn-primary,#6C47FF);">' + esc(a.booking_ref) + '</span>' +
+                  '<span class="status-badge status-normal">' + esc(a.status) + '</span>' +
+                '</div>' +
+                '<div class="text-sm font-extrabold text-slate-950">' + esc(a.customer_name) + ' · <span class="font-mono-num text-slate-700">' + esc(a.customer_phone) + '</span></div>' +
+                '<div class="text-slate-600">' + esc(a.service_name) + ' · <span class="font-mono-num">' + esc(a.appointment_date) + ' ' + esc(a.appointment_time) + '</span></div>' +
+                '<div class="text-slate-500">' + esc(payLabel) + ' (' + esc(payStLabel) + ') · Gross ' + esc(a.gross_display) + ' (' + esc(a.net_display) + ' net)</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">' + buttons.join('') + '</div>' +
+          '</div>' +
+        '</div>';
+      const qrHost = document.getElementById('sk-match-qr');
+      if (qrHost && a.qr_svg) qrHost.innerHTML = a.qr_svg;
+      out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err) {
+      out.classList.remove('hidden');
+      out.innerHTML = '<div class="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-xs text-rose-700 font-semibold">Unable to verify pass right now. Check connection and try again.</div>';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  window.slotnowVerifyCode = verifyCode;
+  btn.addEventListener('click', function() { verifyCode(); });
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); verifyCode(); }
+  });
+  document.querySelectorAll('[data-verify-token-btn]').forEach(function(el) {
+    el.addEventListener('click', function() {
+      const ref = el.getAttribute('data-verify-token-btn') || '';
+      input.value = ref;
+      verifyCode(ref);
+    });
+  });
+
+  // Live Camera + Universal jsQR Fallback Scanner
+  let stream = null;
+  let scanning = false;
+
+  function stopCamera() {
+    scanning = false;
+    if (stream) {
+      stream.getTracks().forEach(function(t) { t.stop(); });
+      stream = null;
+    }
+    if (camVideo) camVideo.srcObject = null;
+    if (camBox) camBox.classList.add('hidden');
+  }
+
+  async function decodeCanvasQr(cvs, ctx) {
+    if ('BarcodeDetector' in window) {
+      try {
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const found = await detector.detect(cvs);
+        if (found && found.length && found[0].rawValue) return found[0].rawValue;
+      } catch (_e) {}
+    }
+    if (typeof window.jsQR === 'function') {
+      try {
+        const imgData = ctx.getImageData(0, 0, cvs.width, cvs.height);
+        const decoded = window.jsQR(imgData.data, cvs.width, cvs.height, { inversionAttempts: 'dontInvert' });
+        if (decoded && decoded.data) return decoded.data;
+      } catch (_e) {}
+    }
+    return null;
+  }
+
+  if (camStop) camStop.addEventListener('click', stopCamera);
+  if (camBtn) {
+    camBtn.addEventListener('click', async function() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        out.classList.remove('hidden');
+        out.innerHTML = '<div class="p-4 rounded-2xl border border-amber-200 bg-amber-50 text-xs text-amber-900 font-semibold">Camera requires HTTPS (or localhost) permission. You can use <strong>Upload QR</strong> image or type the Booking Ref / Token # directly.</div>';
+        return;
+      }
+      if (!('BarcodeDetector' in window) && typeof window.jsQR !== 'function') {
+        out.classList.remove('hidden');
+        out.innerHTML = '<div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 text-xs text-slate-700">QR scanner engine unavailable. Enter Token # or Booking Ref above.</div>';
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+        camVideo.srcObject = stream;
+        await camVideo.play();
+        camBox.classList.remove('hidden');
+        camStatus.textContent = 'Camera active — hold customer pass QR in front of lens...';
+        scanning = true;
+
+        const ctx = camCanvas.getContext('2d', { willReadFrequently: true });
+        const tick = async function() {
+          if (!scanning) return;
+          if (camVideo.readyState >= 2 && camVideo.videoWidth > 0 && camVideo.videoHeight > 0) {
+            camCanvas.width = camVideo.videoWidth;
+            camCanvas.height = camVideo.videoHeight;
+            ctx.drawImage(camVideo, 0, 0, camCanvas.width, camCanvas.height);
+            const raw = await decodeCanvasQr(camCanvas, ctx);
+            if (raw) {
+              input.value = raw;
+              stopCamera();
+              verifyCode(raw);
+              return;
+            }
+          }
+          if (scanning) setTimeout(function() { requestAnimationFrame(tick); }, 140);
+        };
+        requestAnimationFrame(tick);
+      } catch (err) {
+        stopCamera();
+        const reason = err && err.name === 'NotAllowedError'
+          ? 'Camera permission was denied in browser settings.'
+          : 'No active camera device or HTTPS camera permission found.';
+        if (camStatus) camStatus.textContent = reason;
+        out.classList.remove('hidden');
+        out.innerHTML = '<div class="p-4 rounded-2xl border border-amber-200 bg-amber-50 text-xs text-amber-900 font-semibold">' + esc(reason) + ' Use <strong>Upload QR</strong> or enter Booking Ref manually above.</div>';
+      }
+    });
+  }
+
+  // Fallback Image / Camera Photo QR Decoder
+  if (fileInp) {
+    fileInp.addEventListener('change', function() {
+      const f = fileInp.files && fileInp.files[0];
+      if (!f) return;
+      const img = new Image();
+      const objUrl = URL.createObjectURL(f);
+      img.onload = async function() {
+        try {
+          const maxDim = 960;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          camCanvas.width = Math.max(1, Math.round(img.width * scale));
+          camCanvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = camCanvas.getContext('2d', { willReadFrequently: true });
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, camCanvas.width, camCanvas.height);
+          ctx.drawImage(img, 0, 0, camCanvas.width, camCanvas.height);
+          const raw = await decodeCanvasQr(camCanvas, ctx);
+          if (raw) {
+            input.value = raw;
+            verifyCode(raw);
+          } else {
+            out.classList.remove('hidden');
+            out.innerHTML = '<div class="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-xs text-rose-700 font-semibold">No readable SlotNow QR code found in the selected image. Try clearer lighting or enter Booking Ref manually.</div>';
+          }
+        } finally {
+          URL.revokeObjectURL(objUrl);
+          fileInp.value = '';
+        }
+      };
+      img.src = objUrl;
+    });
+  }
+})();
+</script>
+{% endif %}

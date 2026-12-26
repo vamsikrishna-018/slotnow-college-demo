@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Live Queue Floor — SlotNow Admin{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Real-Time Dispatch</span>
+      <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">Live Queue Across Providers ({{ centers|length }})</h1>
+    </div>
+    <span class="px-3 py-1 rounded-full text-xs font-bold font-mono-num" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">{{ stats.pending_appointments }} Active Tokens</span>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    {% for c in centers[:24] %}
+    <div class="surface-panel p-5 flex flex-col justify-between gap-4">
+      <div class="space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="{{ c.logo_url or c.image_url or url_for('static', filename='images/clinic.webp') }}" alt="{{ c.name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/clinic.webp') }}';" class="w-10 h-10 rounded-xl object-cover border border-slate-200 bg-slate-100 shrink-0" />
+            <div class="min-w-0">
+              <span class="text-[10px] font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">{{ c.category_name }}</span>
+              <h2 class="font-display text-base font-bold text-slate-950 mt-0.5 truncate">{{ c.name }}</h2>
+            </div>
+          </div>
+          <span class="status-badge status-low shrink-0">~{{ c.wait_metrics.estimated_wait_mins }}m</span>
+        </div>
+
+        <form method="POST" action="{{ url_for('admin_advance_queue') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="center_id" value="{{ c.id }}" />
+          <input type="hidden" name="next" value="/admin/queue" />
+          <button type="submit" class="btn-accent w-full py-2 text-xs">Call Next Token ({{ c.wait_metrics.current_token_number }})</button>
+        </form>
+
+        <form method="POST" action="{{ url_for('admin_update_queue') }}" class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 text-xs">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="center_id" value="{{ c.id }}" />
+          <input type="hidden" name="next" value="/admin/queue" />
+          <input type="number" name="current_queue_length" min="0" value="{{ c.wait_metrics.current_queue_length }}" class="sms-input px-2 py-1 font-mono-num" title="Queue" />
+          <input type="number" name="ongoing_services" min="0" value="{{ c.wait_metrics.ongoing_services }}" class="sms-input px-2 py-1 font-mono-num" title="Ongoing" />
+          <input type="text" name="current_token_number" value="{{ c.wait_metrics.current_token_number }}" class="sms-input px-2 py-1 font-mono-num" title="Token" />
+          <button type="submit" class="col-span-3 btn-secondary py-1.5 text-xs">Apply Override</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-span-full surface-panel p-10 text-center text-sm text-slate-500">
+      No active service centers available for queue dispatch yet.
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

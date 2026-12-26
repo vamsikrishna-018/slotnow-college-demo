@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Create Account — SlotNow{% endblock %}
+{% block content %}
+
+<section class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="surface-panel overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    <div class="lg:col-span-5 p-8 sm:p-10 flex flex-col justify-between space-y-6 border-b lg:border-b-0 lg:border-r border-slate-200/80" style="background:linear-gradient(155deg,#F6F4FF 0%,#FFFFFF 100%);">
+      <div class="space-y-3">
+        <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="h-8 w-auto block mb-2" />
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold border border-violet-200 bg-white" style="color:var(--sn-primary,#6C47FF);">
+          <span class="live-dot"></span>
+          <span>Fast Onboarding</span>
+        </span>
+        <h1 class="font-display text-3xl sm:text-4xl leading-tight tracking-tight">
+          <span class="font-bold text-slate-950">Your SlotNow</span><br />
+          <span class="font-light text-slate-500">digital QR pass.</span>
+        </h1>
+        <p class="text-xs text-slate-600 leading-relaxed max-w-sm">
+          Book exact appointment times, track real-time walk-in queues, and check in with your token QR pass at every local partner.
+        </p>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 text-xs text-slate-600 font-mono-num">
+        ✓ Instant QR token passes on every booking
+      </div>
+    </div>
+
+    <div class="lg:col-span-7 p-7 sm:p-10 space-y-5 bg-white">
+      <div>
+        <h2 class="font-display text-2xl tracking-tight">
+          <span class="font-bold text-slate-950">Create</span>
+          <span class="font-light text-slate-400">account.</span>
+        </h2>
+        <p class="text-xs font-light text-slate-500 mt-1">Under 30 seconds.</p>
+      </div>
+
+      <a href="{{ url_for('google_auth_start', account='customer') }}"
+         class="w-full py-2.5 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs sm:text-sm font-bold flex items-center justify-center gap-2.5 shadow-sm transition">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"/>
+          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.22 7.21 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.01C.37 7.45 0 8.88 0 11.67s.37 4.22 1.01 5.5l4.01-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.78 1.01 6.17l4.01 3.14C6 6.94 8.75 4.75 12 4.75z"/>
+        </svg>
+        <span>Sign Up with Google{% if not google_oauth_enabled %} (Instant Demo){% endif %}</span>
+      </a>
+
+      <form method="POST" action="{{ url_for('register') }}" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1">Full Name *</label>
+            <input type="text" name="full_name" required placeholder="Aarav Sharma" class="sms-input px-3.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Phone Number *</label>
+            <input type="tel" name="phone" required placeholder="+91 98110 11223" class="sms-input px-3.5 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1">Email Address *</label>
+            <input type="email" name="email" required placeholder="you@example.com" class="sms-input px-3.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">City</label>
+            <input type="text" name="city" value="Meerut" placeholder="Meerut / Ghaziabad / Noida" class="sms-input px-3.5 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1">Password (min 6 chars) *</label>
+            <input type="password" name="password" required minlength="6" placeholder="••••••••" class="sms-input px-3.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Confirm Password *</label>
+            <input type="password" name="confirm_password" required minlength="6" placeholder="••••••••" class="sms-input px-3.5 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="text-xs font-bold text-slate-900">Account Recovery Question</div>
+          <input type="text" name="security_question" value="What is your favorite city?" readonly class="sms-input px-3 py-1.5 text-xs opacity-75" />
+          <input type="text" name="security_answer" required placeholder="Your answer (e.g. Meerut)" class="sms-input px-3 py-2 text-xs bg-white" />
+        </div>
+
+        <button type="submit" class="w-full btn-accent py-3 text-sm">Create Account</button>
+      </form>
+
+      <p class="text-center text-xs text-slate-500">
+        Already registered?
+        <a href="{{ url_for('login') }}" class="font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Sign In</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

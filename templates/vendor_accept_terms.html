@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Accept Vendor Terms — SlotNow{% endblock %}
+
+{% block content %}
+<section class="max-w-2xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+  <div class="surface-panel p-6 sm:p-8 space-y-6">
+    <div class="space-y-2">
+      <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="h-7 w-auto block" />
+      <span class="text-[11px] font-bold uppercase tracking-wider block pt-1" style="color:var(--sn-primary,#6C47FF);">Mandatory Partner Activation</span>
+      <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">Accept Vendor Partner Terms.</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Your business account was provisioned by SlotNow Admin. You must personally review and accept the Partner Terms &amp; Conditions to activate live bookings and payouts.
+      </p>
+    </div>
+
+    {% if centers %}
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+        <div class="font-bold text-slate-950">{{ centers[0].name }}</div>
+        <div class="text-slate-500">{{ centers[0].address }}, {{ centers[0].city }}, {{ centers[0].state }}</div>
+        <div class="font-mono-num pt-1" style="color:var(--sn-primary,#6C47FF);">
+          Assigned Cycle: {{ (centers[0].settlement_cycle or 'weekly')|title }} · Rate: {{ "%.2f"|format((centers[0].commission_value_bp or 500) / 100.0) if centers[0].commission_type == 'percentage' else ('₹' ~ (centers[0].commission_value_bp / 100)|int) }}
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('vendor_accept_terms') }}" class="space-y-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-900">SlotNow Partner Agreement</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 font-mono-num" style="color:var(--sn-primary,#6C47FF);">v2.0-2026</span>
+        </div>
+        <div class="text-xs text-slate-600 leading-relaxed max-h-40 overflow-y-auto p-3.5 rounded-xl bg-white border border-slate-200/70 space-y-2">
+          <p><strong>1. Personal Execution:</strong> Only the authorized shopkeeper/partner account holder may accept this agreement. Admin creation remains pending until this personal signature checkbox is recorded with an immutable UTC/local timestamp.</p>
+          <p><strong>2. Schedule Integrity &amp; Queue Management:</strong> Slots generated from your operating hours, staff availability, blocked dates, and holidays must be honored cleanly using QR token verification.</p>
+          <p><strong>3. Transparent Commissions &amp; Payouts:</strong> Net payouts are released per settlement cycle or upon payout request review, deducting online commissions and reconciling outstanding cash-counter commission dues.</p>
+        </div>
+        <label class="flex items-start gap-2.5 cursor-pointer text-xs text-slate-900 font-semibold pt-1">
+          <input type="checkbox" name="accept_terms" value="1" required class="mt-0.5 w-4 h-4 accent-violet-600 rounded" />
+          <span>I personally accept the SlotNow Partner Terms &amp; Conditions (v2.0-2026) and authorize activation of my Vendor Workspace.</span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between gap-3">
+        <a href="{{ url_for('logout') }}" class="btn-secondary px-4 py-2.5 text-xs">Sign Out</a>
+        <button type="submit" class="btn-accent px-6 py-2.5 text-xs">Accept Terms &amp; Activate Workspace →</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

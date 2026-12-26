@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}My Profile — SlotNow{% endblock %}
+{% block content %}
+
+<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+  <!-- Header -->
+  <div class="surface-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Account, Preferences &amp; Privacy</span>
+      <h1 class="font-display text-2xl sm:text-3xl text-slate-950 mt-0.5">
+        <span class="font-bold">My</span> <span class="font-light text-slate-400">Profile.</span>
+      </h1>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/profile/export.json" class="btn-secondary px-4 py-2 text-xs">Download My Data (JSON)</a>
+      {% if user.role == 'admin' %}
+      <a href="{{ url_for('admin_dashboard') }}" class="btn-accent px-4 py-2 text-xs">← Admin Dashboard</a>
+      {% elif user.role == 'shopkeeper' %}
+      <a href="{{ url_for('shopkeeper_dashboard') }}" class="btn-accent px-4 py-2 text-xs">← Shopkeeper Dashboard</a>
+      {% else %}
+      <a href="{{ url_for('appointments') }}" class="btn-accent px-4 py-2 text-xs">My QR Passes →</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 4 Appointment Stats Cards -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="surface-panel p-5">
+      <div class="flex items-center justify-between">
+        <div class="text-[10px] font-bold uppercase text-slate-500">Total Bookings</div>
+        <span class="sn-kpi-icon"><i data-lucide="calendar-days"></i></span>
+      </div>
+      <div class="text-2xl font-extrabold mt-1 font-mono-num text-slate-950">{{ profile_stats.total }}</div>
+    </div>
+    <div class="surface-panel p-5">
+      <div class="flex items-center justify-between">
+        <div class="text-[10px] font-bold uppercase text-slate-500">Active Passes</div>
+        <span class="sn-kpi-icon"><i data-lucide="ticket"></i></span>
+      </div>
+      <div class="text-2xl font-extrabold mt-1 font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ profile_stats.active }}</div>
+    </div>
+    <div class="surface-panel p-5">
+      <div class="flex items-center justify-between">
+        <div class="text-[10px] font-bold uppercase text-slate-500">Completed</div>
+        <span class="sn-kpi-icon"><i data-lucide="check-circle-2"></i></span>
+      </div>
+      <div class="text-2xl font-extrabold mt-1 font-mono-num text-slate-950">{{ profile_stats.completed }}</div>
+    </div>
+    <div class="surface-panel p-5">
+      <div class="flex items-center justify-between">
+        <div class="text-[10px] font-bold uppercase text-slate-500">Service Value</div>
+        <span class="sn-kpi-icon"><i data-lucide="heart"></i></span>
+      </div>
+      <div class="text-2xl font-extrabold mt-1 font-mono-num text-slate-950">₹{{ "%.0f"|format(profile_stats.total_spend) }}</div>
+      <div class="text-[11px] text-slate-500">{{ profile_stats.favorites_count }} saved favourite(s)</div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Photo Upload, Personal Info, Notifications, Security -->
+    <div class="lg:col-span-5 space-y-6">
+      <div class="surface-panel p-6 space-y-4">
+        <div class="flex items-center gap-3.5">
+          {% if user.avatar_url %}
+            <img src="{{ user.avatar_url }}" alt="{{ user.full_name }}" class="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0" />
+          {% else %}
+            <div class="w-14 h-14 rounded-2xl text-white flex items-center justify-center font-extrabold text-xl shrink-0" style="background:var(--sn-primary,#6C47FF);">
+              {{ user.full_name[0] }}
+            </div>
+          {% endif %}
+          <div class="min-w-0">
+            <h2 class="font-display text-xl font-extrabold text-slate-950 truncate">{{ user.full_name }}</h2>
+            <p class="text-xs text-slate-500 truncate">{{ user.email }} · <span class="uppercase font-bold" style="color:var(--sn-primary,#6C47FF);">{{ user.role }}</span></p>
+          </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('profile') }}" enctype="multipart/form-data" class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="upload_avatar" />
+          <input type="file" name="avatar_image" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required class="text-xs text-slate-600 max-w-[200px]" />
+          <button type="submit" class="btn-secondary px-3 py-1.5 text-xs font-bold" style="color:var(--sn-primary,#6C47FF);">Upload Photo</button>
+        </form>
+
+        <form method="POST" action="{{ url_for('profile') }}" class="space-y-3 pt-2 border-t border-slate-200/80">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="update_profile" />
+          <div>
+            <label class="block text-xs font-bold mb-1">Full Name</label>
+            <input type="text" name="full_name" value="{{ user.full_name }}" required class="sms-input px-3.5 py-2 text-xs" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold mb-1">Phone Number</label>
+              <input type="tel" name="phone" value="{{ user.phone }}" required class="sms-input px-3.5 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">Default City</label>
+              <input type="text" name="city" value="{{ user.city }}" class="sms-input px-3.5 py-2 text-xs" />
+            </div>
+          </div>
+          <button type="submit" class="btn-accent text-xs px-4 py-2.5 w-full">Save Personal Info</button>
+        </form>
+      </div>
+
+      <!-- Saved Addresses -->
+      <div class="surface-panel p-6 space-y-3 text-xs">
+        <h2 class="font-display text-base font-extrabold text-slate-950">Saved Addresses ({{ saved_addresses|length }})</h2>
+        {% for addr in saved_addresses %}
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800">{{ addr.label }}</span>
+            <div class="font-semibold text-slate-900 mt-1">{{ addr.line }}</div>
+            <div class="text-[11px] text-slate-500">{{ addr.city }}{% if addr.pincode %} · {{ addr.pincode }}{% endif %}</div>
+          </div>
+          <form method="POST" action="{{ url_for('profile') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="delete_address" />
+            <input type="hidden" name="address_id" value="{{ addr.id }}" />
+            <button type="submit" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 font-bold text-[11px]">Remove</button>
+          </form>
+        </div>
+        {% else %}
+        <div class="p-4 rounded-xl bg-slate-50 text-slate-500 text-center">No saved addresses yet.</div>
+        {% endfor %}
+
+        <form method="POST" action="{{ url_for('profile') }}" class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="add_address" />
+          <input type="text" name="addr_label" placeholder="Label (Home/Work)" value="Home" class="sms-input px-3 py-1.5 text-xs" />
+          <input type="text" name="addr_city" placeholder="City" value="{{ user.city }}" class="sms-input px-3 py-1.5 text-xs" />
+          <input type="text" name="addr_line" required placeholder="Street / Apartment / Landmark *" class="sms-input col-span-2 px-3 py-1.5 text-xs" />
+          <input type="text" name="addr_pincode" placeholder="Pincode" class="sms-input px-3 py-1.5 text-xs font-mono-num" />
+          <button type="submit" class="btn-secondary py-1.5 text-xs font-bold">+ Add Address</button>
+        </form>
+      </div>
+
+      <!-- Notification Preferences -->
+      <div class="surface-panel p-6 space-y-3 text-xs">
+        <h2 class="font-display text-base font-extrabold text-slate-950">Notification Preferences</h2>
+        <form method="POST" action="{{ url_for('profile') }}" class="space-y-2.5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="update_notifications" />
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 cursor-pointer">
+            <span>Booking &amp; Receipt Emails</span>
+            <input type="checkbox" name="pref_email" value="1" {% if notif_prefs.email %}checked{% endif %} />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 cursor-pointer">
+            <span>SMS / Mobile Queue Alerts</span>
+            <input type="checkbox" name="pref_sms" value="1" {% if notif_prefs.sms %}checked{% endif %} />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 cursor-pointer">
+            <span>Live Token Turn Reminders</span>
+            <input type="checkbox" name="pref_queue" value="1" {% if notif_prefs.queue %}checked{% endif %} />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 cursor-pointer">
+            <span>Service Updates &amp; Tips</span>
+            <input type="checkbox" name="pref_promos" value="1" {% if notif_prefs.promos %}checked{% endif %} />
+          </label>
+          <button type="submit" class="btn-secondary text-xs px-4 py-2 w-full font-bold">Save Preferences</button>
+        </form>
+      </div>
+
+      <!-- Security & Password -->
+      <div class="surface-panel p-6 space-y-4 text-xs">
+        <h2 class="font-display text-base font-extrabold text-slate-950">Security &amp; Privacy Settings</h2>
+        <form method="POST" action="{{ url_for('profile') }}" class="space-y-2.5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="change_password" />
+          <input type="password" name="current_password" required placeholder="Current Password" class="sms-input px-3.5 py-2 text-xs" />
+          <input type="password" name="new_password" required minlength="6" placeholder="New Password (min 6 chars)" class="sms-input px-3.5 py-2 text-xs" />
+          <button type="submit" class="btn-secondary text-xs px-4 py-2 w-full font-bold">Change Password</button>
+        </form>
+        <form method="POST" action="{{ url_for('profile') }}" class="space-y-2.5 pt-3 border-t border-slate-200/70">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="update_security" />
+          <input type="text" name="two_factor_hint" value="{{ user.two_factor_hint }}" placeholder="Security Passphrase / Recovery Note" class="sms-input px-3 py-2 text-xs" />
+          <input type="text" name="security_question" value="{{ user.security_question }}" placeholder="Security Question" class="sms-input px-3 py-2 text-xs" />
+          <input type="text" name="security_answer" placeholder="New Security Answer (leave blank to keep)" class="sms-input px-3 py-2 text-xs" />
+          <button type="submit" class="btn-secondary text-xs px-4 py-2 w-full font-bold">Save Recovery &amp; Privacy Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Right Column: Favourite Providers + Full Booking History -->
+    <div class="lg:col-span-7 space-y-6">
+      <div class="surface-panel p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-lg font-extrabold text-slate-950">Favourite Providers ({{ favorites|length }})</h2>
+          <a href="{{ url_for('services') }}" class="text-xs font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Browse Directory →</a>
+        </div>
+        {% if favorites %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {% for f in favorites %}
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="{{ f.logo_url or f.image_url or '/static/images/clinic.webp' }}" alt="{{ f.name }}" loading="lazy" onerror="this.onerror=null;this.src='/static/images/clinic.webp';" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+              <div class="min-w-0">
+                <a href="/service/{{ f.id }}" class="font-bold text-slate-950 hover:underline truncate block">{{ f.name }}</a>
+                <div class="text-[11px] text-slate-500 truncate">{{ f.category_name }} · {{ f.city }}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a href="/booking?center_id={{ f.id }}" class="btn-accent px-2.5 py-1.5 text-[11px]">Book</a>
+              <form method="POST" action="/providers/{{ f.id }}/favorite">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="next" value="/profile" />
+                <button type="submit" class="px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-rose-500 font-bold" title="Remove">♥</button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200/70 text-center text-xs text-slate-500">
+          No favourite providers saved yet. Save any provider from Smart Studio or the Directory.
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="surface-panel p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-xl font-extrabold text-slate-950">Appointment History ({{ history|length }})</h2>
+          <a href="{{ url_for('appointments') }}" class="text-xs font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">Open Passes →</a>
+        </div>
+
+        <div class="space-y-3">
+          {% for h in history %}
+          <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-mono-num font-bold" style="color:var(--sn-primary,#6C47FF);">{{ h.booking_ref }}</span>
+                {% if h.token_number %}
+                <span class="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-800">{{ h.token_number }}</span>
+                {% endif %}
+                <span class="text-xs font-semibold text-slate-500">{{ h.category_name }}</span>
+              </div>
+              <div class="font-bold text-sm text-slate-950 mt-1">{{ h.service_name }} — {{ h.center_name }}</div>
+              <div class="text-xs text-slate-500 font-mono-num">{{ h.appointment_date }} at {{ h.appointment_time }} · ~{{ h.estimated_wait_mins }}m · ₹{{ "%.0f"|format(h.price) }}</div>
+            </div>
+            <div class="flex items-center gap-2 self-start sm:self-center">
+              <a href="/appointments/{{ h.id }}/receipt" class="btn-secondary px-2.5 py-1 text-[11px]">Receipt</a>
+              <span class="status-badge
+                {% if h.status in ('Confirmed', 'Completed') %}status-low
+                {% elif h.status == 'Cancelled' %}status-peak
+                {% elif h.status in ('Checked In', 'Pending') %}status-busy
+                {% else %}status-normal{% endif %}">
+                {{ h.status }}
+              </span>
+            </div>
+          </div>
+          {% else %}
+          <div class="p-8 text-center text-xs text-neutral-500">No appointment history yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

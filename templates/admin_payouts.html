@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+{% block title %}Payout Management — SlotNow Admin{% endblock %}
+{% block content %}
+{% set pending_reqs = payout_requests | selectattr("status", "equalto", "pending") | list %}
+{% set decided_reqs = payout_requests | rejectattr("status", "equalto", "pending") | list %}
+{% set active_scope = analytics.scope if analytics is defined else 'all' %}
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <!-- Header + 4 Mockup-Aligned Settlement Flashcards -->
+  <div class="surface-panel p-6 space-y-5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-widest inline-flex items-center gap-2" style="color:var(--sn-primary,#6C47FF);">
+          <span class="live-dot"></span>
+          Admin Workspace · Payout Management
+        </span>
+        <div class="pm-kicker">Payouts · Approve and settle safely</div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-950 mt-1">Administrator-Controlled Settlements &amp; Commission Agreements.</h1>
+        <p class="text-xs text-slate-500 mt-1">Approval reconciles ledger amounts strictly before transfer. Release transfers separately via Sandbox Simulated, Manual Confirmation, or Verified Gateway.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div class="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100 text-xs">
+          {% for sc_val, sc_lbl in [('all', 'All Records'), ('genuine', 'Genuine'), ('demo', 'Demo')] %}
+          <a href="{{ url_for('admin_payouts_page', scope=sc_val) }}"
+             class="px-3 py-1.5 rounded-full font-semibold transition {% if active_scope == sc_val %}text-white shadow-sm{% else %}text-slate-600 hover:text-slate-900{% endif %}"
+             {% if active_scope == sc_val %}style="background:var(--sn-primary,#6C47FF);"{% endif %}>
+            {{ sc_lbl }}
+          </a>
+          {% endfor %}
+        </div>
+        <a href="{{ url_for('admin_income_dashboard', scope=active_scope) }}" class="btn-secondary px-4 py-2 text-xs">Platform Income Ledger →</a>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="p-5 rounded-2xl border border-violet-200/80 space-y-2" style="background:var(--sn-primary-soft,#F1EDFF);">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--sn-primary,#6C47FF);">Pending Settlement</span>
+          <span class="sn-kpi-icon" style="background:#fff;"><i data-lucide="wallet"></i></span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">{{ finance_overview.pending_payouts_paise|inr }}</div>
+        <div class="text-[11px] font-semibold text-slate-600">Payable vendor online earnings</div>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Platform Commission</span>
+          <span class="sn-kpi-icon"><i data-lucide="chart-no-axes-combined"></i></span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-950">{{ finance_overview.total_platform_revenue_paise|inr }}</div>
+        <div class="text-[11px] font-semibold text-slate-500 font-mono-num">
+          Cash Dues Owed: {{ finance_overview.outstanding_dues_paise|inr }}
+        </div>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Settled Amount</span>
+          <span class="sn-kpi-icon" style="background:#fff;color:#047857;"><i data-lucide="check-circle-2"></i></span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold font-mono-num text-emerald-700">{{ finance_overview.completed_settlements_paise|inr }}</div>
+        <div class="text-[11px] font-semibold text-emerald-800/80">Verified &amp; Released Batches</div>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Requests Pending</span>
+          <span class="sn-kpi-icon" style="background:#fff;color:#b45309;"><i data-lucide="clock-3"></i></span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold font-mono-num text-amber-700">{{ pending_reqs|length }}</div>
+        <div class="text-[11px] font-semibold text-amber-800/80">{{ decided_reqs|length }} reviewed in {{ active_scope }} scope</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Settlement Requests (Reconciliation + Confirmation + Approve/Reject) -->
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="font-display text-lg font-bold text-slate-950">Review Settlements &amp; Vendor Requests ({{ pending_reqs|length }} Pending · {{ payout_requests|length }} Total)</h2>
+    </div>
+
+    {% for pr in pending_reqs %}
+    <div class="surface-panel p-6 space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style="background:var(--sn-primary-soft,#F1EDFF);color:var(--sn-primary,#6C47FF);">
+            <i data-lucide="store" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-display text-lg font-bold text-slate-950">{{ pr.provider_name }}</h3>
+              {% if pr.is_demo %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">Demo Data</span>
+              {% endif %}
+            </div>
+            <div class="text-xs font-mono-num text-slate-500">
+              Settlement request · {{ pr.request_ref }} · {{ 'Sandbox Simulated' if pr.payout_mode == 'simulated' else ('Automated Gateway' if pr.payout_mode == 'automated_gateway' else 'Manual External Transfer') }} · Created {{ pr.created_at }}
+            </div>
+          </div>
+        </div>
+        <span class="status-badge status-normal">Pending Review</span>
+      </div>
+
+      {% set gross_est = pr.requested_gross_paise %}
+      {% set fee_est = pr.requested_commission_paise %}
+      {% set net_live = pr.live_reconciled_net_paise %}
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="text-xs text-slate-500">Gross Eligible</div>
+          <div class="text-2xl font-extrabold font-mono-num text-slate-950 mt-1">{{ gross_est|inr }}</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div class="text-xs text-slate-500">Platform Fee + Dues Adj.</div>
+          <div class="text-2xl font-extrabold font-mono-num text-slate-950 mt-1">{{ (fee_est + pr.live_reconciled_dues_paise)|inr }}</div>
+        </div>
+        <div class="p-4 rounded-2xl border border-violet-200" style="background:var(--sn-primary-soft,#F1EDFF);">
+          <div class="text-xs font-semibold" style="color:var(--sn-primary,#6C47FF);">Reconciled Net Settlement</div>
+          <div class="text-2xl font-extrabold font-mono-num mt-1" style="color:var(--sn-primary,#6C47FF);">{{ net_live|inr }}</div>
+        </div>
+      </div>
+
+      <!-- Masked Registered Bank Account -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-3">
+          <span class="sn-kpi-icon"><i data-lucide="landmark"></i></span>
+          <div>
+            <div class="font-bold text-slate-950">Registered bank account</div>
+            {% if pr.bank_account %}
+              <div class="font-mono-num text-slate-600">{{ pr.bank_account.bank_name }} · {{ pr.bank_account.account_number_masked }} · IFSC {{ pr.bank_account.ifsc_code }}</div>
+            {% else %}
+              <div class="text-slate-500">{{ pr.bank_account_note or 'No bank account linked (Sandbox only)' }}</div>
+            {% endif %}
+          </div>
+        </div>
+        <span class="status-badge {% if pr.bank_account and pr.bank_account.verification_status == 'verified' %}status-low{% else %}status-busy{% endif %}">
+          {{ pr.bank_account.verification_status|title if pr.bank_account else 'Unverified' }}
+        </span>
+      </div>
+
+      <form method="POST" action="/admin/payouts/request/{{ pr.id }}/approve" class="space-y-3 text-xs pt-1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="next" value="/admin/payouts?scope={{ active_scope }}" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Reconciliation Adjustment (₹, optional)</label>
+            <input type="number" step="1" name="adjustment_rupees" value="0" class="sms-input px-3 py-2 font-mono-num" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Amount Change / Review Reason</label>
+            <input type="text" name="amount_change_reason" placeholder="Required if reconciled net differs" class="sms-input px-3 py-2" />
+          </div>
+          <div class="flex items-end pb-2">
+            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" name="confirm_amount_change" value="1" {% if net_live != pr.requested_net_paise %}required{% endif %} />
+              <span>Confirm changed settlement amount</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <button type="submit" formaction="/admin/payouts/request/{{ pr.id }}/reject" class="w-full py-2.5 rounded-2xl border border-rose-200 bg-white text-rose-600 font-bold hover:bg-rose-50 transition">
+            Reject request
+          </button>
+          <button type="submit" class="btn-accent w-full py-2.5 text-xs">
+            Approve settlement (Create Batch) →
+          </button>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="surface-panel p-8 text-center text-xs text-slate-500">
+      No pending vendor payout requests awaiting approval in <strong>{{ active_scope }}</strong> scope.
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Separated Transfer Completion Console + Commission Rules -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Transfer Release & Receipts Console -->
+    <div class="lg:col-span-7 surface-panel p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Settlement Batches &amp; Transfer Completion ({{ payout_batches|length }})</h2>
+        <span class="text-[11px] text-slate-500">Approval ≠ Transfer Release</span>
+      </div>
+
+      {% if payout_batches %}
+      <div class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+        {% for b in payout_batches %}
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="font-mono-num text-sm text-slate-950">{{ b.batch_ref }}</strong>
+                <span class="font-semibold text-slate-800">{{ b.provider_name }}</span>
+                {% if b.is_demo %}<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-200 text-slate-700">Demo</span>{% endif %}
+                {% if b.is_direct_exception %}
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Audited Exception</span>
+                {% endif %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if b.settlement_channel == 'simulated' %}bg-amber-50 text-amber-800{% else %}bg-slate-200 text-slate-800{% endif %}">
+                  {{ 'Sandbox Simulated' if b.settlement_channel == 'simulated' else ('Automated Gateway' if b.settlement_channel == 'automated_gateway' else 'Manual External Confirm') }}
+                </span>
+              </div>
+              <div class="font-mono-num text-slate-500 mt-0.5">
+                Net Payable: <strong class="text-slate-950">{{ b.net_settlement_paise|inr }}</strong> · Gross {{ b.total_gross_paise|inr }} · Dues Adj {{ b.outstanding_dues_adjusted_paise|inr }}
+                {% if b.utr_reference %} · Ref: <strong>{{ b.utr_reference }}</strong>{% endif %}
+                {% if b.failure_reason %} · Failed: <span class="text-rose-600">{{ b.failure_reason }}</span>{% endif %}
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="status-badge {% if b.settlement_status == 'settled' %}status-low{% elif b.settlement_status in ('approved', 'processing') %}status-normal{% else %}status-peak{% endif %}">
+                {{ b.settlement_status|title }}
+              </span>
+              <a href="/settlements/{{ b.id }}/receipt" class="btn-secondary px-2.5 py-1 text-[11px]">Receipt ↗</a>
+            </div>
+          </div>
+
+          {% if b.settlement_status in ('pending', 'approved', 'processing') %}
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
+            {% if b.settlement_status in ('pending', 'approved') %}
+            <form method="POST" action="/admin/finance/batch/{{ b.id }}/process">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="next" value="/admin/payouts?scope={{ active_scope }}" />
+              <button type="submit" class="btn-secondary px-3 py-1.5 text-[11px]">Mark Processing</button>
+            </form>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('admin_confirm_payout_settlement', batch_id=b.id) }}" class="flex flex-wrap items-center gap-2 flex-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="next" value="/admin/payouts?scope={{ active_scope }}" />
+              <input type="hidden" name="settlement_channel" value="{{ b.settlement_channel or 'manual_confirm' }}" />
+              <input type="hidden" name="require_verified_bank" value="1" />
+              {% if b.settlement_channel == 'simulated' %}
+                <input type="hidden" name="is_simulated" value="1" />
+                <input type="text" name="utr_reference" value="SIM-{{ b.batch_ref }}" class="sms-input px-2.5 py-1 text-[11px] w-40 font-mono-num" />
+                <button type="submit" class="btn-accent px-3 py-1.5 text-[11px]">Complete Sandbox Transfer</button>
+              {% elif b.settlement_channel == 'automated_gateway' %}
+                <input type="text" name="utr_reference" placeholder="Gateway Ref (Blocked w/o API)" class="sms-input px-2.5 py-1 text-[11px] w-44 font-mono-num" />
+                <button type="submit" class="btn-secondary px-3 py-1.5 text-[11px]">Verify Automated Gateway</button>
+              {% else %}
+                <input type="text" name="utr_reference" required placeholder="Manual Bank UTR Ref *" class="sms-input px-2.5 py-1 text-[11px] w-36 font-mono-num" />
+                <label class="inline-flex items-center gap-1 text-[10px] text-slate-600">
+                  <input type="checkbox" name="manual_confirmed" value="1" required /> Manually Confirmed External Transfer
+                </label>
+                <button type="submit" class="btn-accent px-3 py-1.5 text-[11px]">Confirm Transfer</button>
+              {% endif %}
+            </form>
+
+            <form method="POST" action="/admin/finance/batch/{{ b.id }}/fail" class="flex items-center gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="next" value="/admin/payouts?scope={{ active_scope }}" />
+              <input type="hidden" name="failure_reason" value="Bank transfer failed / desk reversal" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 text-[11px] font-bold">Mark Failed</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-8 text-center text-slate-500 bg-slate-50 rounded-2xl">No payout batches created in this scope yet.</div>
+      {% endif %}
+    </div>
+
+    <!-- Admin Commission Config + Audited Direct Exception Batch -->
+    <div class="lg:col-span-5 space-y-6">
+      <div class="surface-panel p-6 space-y-4 text-xs">
+        <h2 class="font-display text-lg font-bold text-slate-950">Configure Vendor Commission Agreement</h2>
+        <p class="text-slate-500">Exclusive Administrator control. Preserves historical booking commission snapshots.</p>
+        <form method="POST" action="{{ url_for('admin_update_commission_rule') }}" class="space-y-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="next" value="/admin/payouts?scope={{ active_scope }}" />
+          <select name="provider_id" class="sms-input px-3 py-2">
+            {% for c in centers[:60] %}
+              <option value="{{ c.id }}">{{ c.name }} ({{ c.city }}) · {{ "%.1f"|format((c.commission_value_bp or 1000)/100) if c.commission_type == 'percentage' else ('₹' ~ (c.commission_value_bp/100)|int) }}</option>
+            {% endfor %}
+          </select>
+          <div class="grid grid-cols-3 gap-2">
+            <select name="commission_type" class="sms-input px-2.5 py-2">
+              <option value="percentage">Percentage (%)</option>
+              <option value="fixed">Fixed ₹</option>
+              <option value="zero">Zero Fee</option>
+            </select>
+            <input type="number" step="0.5" min="0" name="commission_value" value="5" class="sms-input px-2.5 py-2 font-mono-num" />
+            <select name="settlement_cycle" class="sms-input px-2.5 py-2">
+              <option value="weekly">Weekly</option>
+              <option value="daily">Daily</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            {% for preset in [3, 5, 10] %}
+              <button type="button" onclick="this.form.commission_type.value='percentage';this.form.commission_value.value='{{ preset }}'" class="px-2.5 py-1 rounded-full bg-violet-50 font-bold" style="color:var(--sn-primary,#6C47FF);">Preset {{ preset }}%</button>
+            {% endfor %}
+          </div>
+          <button type="submit" class="btn-accent w-full py-2.5 text-xs">Save Commission Agreement</button>
+        </form>
+      </div>
+
+      <div class="surface-panel p-6 space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-base font-bold text-slate-950">Audited Direct Exception Batch</h2>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800">Restricted</span>
+        </div>
+        <p class="text-slate-500">Use only for manual emergency off-request settlement. Mandatory audit reason is permanently logged.</p>
+        <form method="POST" action="{{ url_for('admin_create_payout_batch') }}" class="space-y-2.5">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="next" value="/admin/payouts?scope={{ active_scope }}" />
+          <select name="provider_id" class="sms-input px-3 py-2">
+            {% for pr in finance_overview.provider_breakdown[:50] %}
+              <option value="{{ pr.id }}">{{ pr.name }} (Ready {{ pr.unbatched_online_paise|inr }} · Dues {{ pr.outstanding_dues_paise|inr }})</option>
+            {% endfor %}
+          </select>
+          <div class="grid grid-cols-2 gap-2">
+            <select name="settlement_channel" class="sms-input px-2.5 py-2">
+              <option value="manual_confirm">Manual External Confirm</option>
+              <option value="simulated">Sandbox Simulated</option>
+            </select>
+            <input type="text" name="settlement_period" value="Audited Exception" class="sms-input px-2.5 py-2" />
+          </div>
+          <input type="text" name="exception_reason" required minlength="6" placeholder="Mandatory audit reason (6+ chars) *" class="sms-input px-3 py-2" />
+          <label class="inline-flex items-center gap-1.5 text-slate-600"><input type="checkbox" name="allow_dues_only" value="1" /> Include Dues-Only Adjustment</label>
+          <button type="submit" class="btn-secondary w-full py-2 font-bold text-amber-800">Create Audited Exception Batch</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Financial Audit History & Decided Requests -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-6 surface-panel p-6 space-y-3 text-xs">
+      <h2 class="font-display text-base font-bold text-slate-950">Processed Request History ({{ decided_reqs|length }})</h2>
+      <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+        {% for dr in decided_reqs[:20] %}
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-slate-900">{{ dr.request_ref }} · {{ dr.provider_name }}</div>
+            <div class="font-mono-num text-slate-500">{{ (dr.approved_net_paise or dr.requested_net_paise)|inr }} · {{ dr.admin_note or dr.payout_mode }}</div>
+          </div>
+          <span class="status-badge {% if dr.status == 'approved' %}status-low{% elif dr.status == 'rejected' %}status-peak{% else %}status-normal{% endif %}">{{ dr.status|title }}</span>
+        </div>
+        {% else %}
+        <div class="text-slate-400 py-4 text-center">No processed payout requests yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="lg:col-span-6 surface-panel p-6 space-y-3 text-xs">
+      <h2 class="font-display text-base font-bold text-slate-950">Administrator Audit Log ({{ audit_logs|length }})</h2>
+      <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+        {% for al in audit_logs[:20] %}
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 truncate">{{ al.action|replace('_', ' ')|title }} · {{ al.provider_name or al.entity_type }}</div>
+            <div class="text-slate-500 font-mono-num truncate">{{ al.actor_role }} #{{ al.actor_user_id or 'system' }} · {{ al.created_at }}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-mono-num text-slate-600 shrink-0">#{{ al.id }}</span>
+        </div>
+        {% else %}
+        <div class="text-slate-400 py-4 text-center">No audit entries logged yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

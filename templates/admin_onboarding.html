@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Vendor Onboarding — SlotNow Admin{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <div class="surface-panel p-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-[11px] font-bold uppercase tracking-widest inline-flex items-center gap-2" style="color:var(--sn-primary,#6C47FF);">
+        <span class="live-dot"></span>
+        Vendor Provisioning · Document &amp; Terms Compliance
+      </span>
+      <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">Vendor Onboarding &amp; Application Verification.</h1>
+      <p class="text-xs text-slate-500 mt-1">Review supporting documents, mark under verification, approve qualified requests, or manually provision new partner accounts.</p>
+    </div>
+    <a href="{{ url_for('vendor_onboard') }}" class="btn-secondary px-4 py-2 text-xs">Open Public Request Form ↗</a>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="surface-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+      {% set cur_s = onb_filters.status if onb_filters is defined else '' %}
+      {% set cur_q = onb_filters.q if onb_filters is defined else '' %}
+      {% for st_val, st_lbl in [('', 'All'), ('pending_review', 'Pending Review'), ('under_review', 'Under Review'), ('pending_agreement', 'Pending Agreement'), ('approved', 'Approved'), ('rejected', 'Rejected')] %}
+      <a href="{{ url_for('admin_onboarding_page', status=st_val, q=cur_q) }}"
+         class="px-3 py-1.5 rounded-full font-semibold transition {% if cur_s == st_val %}text-white shadow-sm{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200/70{% endif %}"
+         {% if cur_s == st_val %}style="background:var(--sn-primary,#6C47FF);"{% endif %}>
+        {{ st_lbl }}
+      </a>
+      {% endfor %}
+    </div>
+    <form method="GET" action="{{ url_for('admin_onboarding_page') }}" class="flex items-center gap-2">
+      <input type="hidden" name="status" value="{{ cur_s }}" />
+      <input type="text" name="q" value="{{ cur_q }}" placeholder="Search business, email or city..." class="sms-input px-3 py-1.5 text-xs w-56" />
+      <button type="submit" class="btn-secondary px-3 py-1.5 text-xs">Filter</button>
+    </form>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Onboarding Requests Queue -->
+    <div class="lg:col-span-7 surface-panel p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Onboarding Applications ({{ onboarding_requests|length }})</h2>
+      </div>
+      <div class="space-y-3 text-xs">
+        {% for req in onboarding_requests %}
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono-num font-extrabold" style="color:var(--sn-primary,#6C47FF);">{{ req.request_ref }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-700">{{ 'Self Request' if req.request_source == 'self_request' else 'Manual Provision' }}</span>
+                {% if req.is_demo %}
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Demo</span>
+                {% endif %}
+                <span class="status-badge {% if req.status == 'approved' %}status-low{% elif req.status == 'rejected' %}status-peak{% else %}status-normal{% endif %}">
+                  {{ req.status|replace('_', ' ')|title }}
+                </span>
+              </div>
+              <div class="font-bold text-sm text-slate-950 mt-1">{{ req.business_name }} ({{ req.category_name or 'Service' }})</div>
+              <div class="text-slate-500">{{ req.applicant_name }} · <span class="font-mono-num">{{ req.applicant_email }}</span> · {{ req.city }}, {{ req.state }}</div>
+            </div>
+            <div class="text-right font-mono-num">
+              <div class="font-bold {{ 'text-emerald-700' if req.terms_accepted else 'text-amber-700' }}">
+                {{ 'Terms Accepted (' ~ req.terms_version ~ ')' if req.terms_accepted else 'Awaiting Vendor T&C Acceptance' }}
+              </div>
+              {% if req.terms_accepted_at %}<div class="text-[10px] text-slate-400">{{ req.terms_accepted_at }}</div>{% endif %}
+            </div>
+          </div>
+
+          <!-- Document Verification Checklist -->
+          <div class="p-3 rounded-xl bg-white border border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-bold text-slate-700">Documents:</span>
+              {% if req.documents_list %}
+                {% for d in req.documents_list %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold {% if d.status == 'verified' %}bg-emerald-50 text-emerald-700{% elif d.status == 'flagged' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-700{% endif %}">
+                  {{ d.doc }} ({{ d.status }})
+                </span>
+                {% endfor %}
+              {% else %}
+                <span class="text-slate-400">PAN / KYC &amp; Shop Registration submitted on onboarding</span>
+              {% endif %}
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if req.document_status == 'verified' %}bg-emerald-50 text-emerald-700{% elif req.document_status == 'flagged' %}bg-rose-50 text-rose-700{% else %}bg-amber-50 text-amber-800{% endif %}">
+              Docs: {{ (req.document_status or 'pending')|title }}
+            </span>
+          </div>
+
+          {% if req.rejection_reason %}
+          <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px]">
+            <strong>Rejection Reason:</strong> {{ req.rejection_reason }}
+          </div>
+          {% endif %}
+
+          {% if req.status in ('pending_review', 'under_review') %}
+          <form method="POST" action="/admin/onboarding/{{ req.id }}/review" class="space-y-2.5 pt-2 border-t border-slate-200/70">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <select name="document_status" class="sms-input px-2.5 py-1.5 text-xs">
+                <option value="pending" {% if req.document_status == 'pending' %}selected{% endif %}>Docs: Pending</option>
+                <option value="verified" {% if req.document_status == 'verified' %}selected{% endif %}>Docs: Verified</option>
+                <option value="flagged" {% if req.document_status == 'flagged' %}selected{% endif %}>Docs: Flagged</option>
+              </select>
+              <select name="commission_type" class="sms-input px-2.5 py-1.5 text-xs">
+                <option value="percentage">Percentage (%)</option>
+                <option value="fixed">Fixed ₹</option>
+                <option value="zero">0%</option>
+              </select>
+              <input type="number" step="0.5" name="commission_value" value="5" class="sms-input px-2.5 py-1.5 text-xs font-mono-num" />
+              <input type="text" name="admin_notes" placeholder="Internal review note..." class="sms-input px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" name="rejection_reason" placeholder="Rejection reason (if rejecting)..." class="sms-input px-2.5 py-1.5 text-xs flex-1" />
+              <button type="submit" name="decision" value="under_review" class="btn-secondary px-3 py-1.5 text-xs">Mark Under Review</button>
+              <button type="submit" name="decision" value="approve" class="btn-accent px-4 py-1.5 text-xs">Approve &amp; Activate</button>
+              <button type="submit" name="decision" value="reject" class="px-3.5 py-1.5 rounded-xl border border-rose-200 bg-white text-rose-600 text-xs font-bold">Reject</button>
+            </div>
+          </form>
+          {% elif req.created_center_id %}
+          <a href="/admin/vendors/{{ req.created_center_id }}" class="inline-block font-bold hover:underline" style="color:var(--sn-primary,#6C47FF);">View Provisioned Vendor Profile →</a>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-slate-500 bg-slate-50 rounded-2xl">No vendor onboarding applications match your filters.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Manual Admin Vendor Provisioning Form -->
+    <div class="lg:col-span-5 surface-panel p-6 space-y-4">
+      <div>
+        <h2 class="font-display text-lg font-bold text-slate-950">Manual Vendor Onboarding</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Account starts as <strong class="text-slate-700">Pending Agreement</strong> until the vendor personally signs in and accepts Terms &amp; Conditions.</p>
+      </div>
+      <form method="POST" action="/admin/onboarding/manual" class="space-y-3 text-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <input type="text" name="owner_name" required placeholder="Owner Full Name *" class="sms-input px-3 py-2" />
+          <input type="email" name="owner_email" required placeholder="Vendor Email *" class="sms-input px-3 py-2" />
+          <input type="text" name="owner_phone" required placeholder="Phone *" class="sms-input px-3 py-2" />
+          <input type="text" name="temp_password" required value="Vendor@123" placeholder="Initial Password *" class="sms-input px-3 py-2 font-mono-num" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <input type="text" name="business_name" required placeholder="Center Name *" class="sms-input px-3 py-2" />
+          <select name="category_id" class="sms-input px-3 py-2">
+            {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <input type="text" name="address" required placeholder="Street Address *" class="sms-input px-3 py-2" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <input type="text" name="city" required value="Meerut" placeholder="City" class="sms-input px-3 py-2" />
+          <input type="text" name="state" required value="Uttar Pradesh" placeholder="State" class="sms-input px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <select name="commission_type" class="sms-input px-2.5 py-2">
+            <option value="percentage">% Rate</option>
+            <option value="fixed">Fixed ₹</option>
+            <option value="zero">0%</option>
+          </select>
+          <input type="number" step="0.5" name="commission_value" value="5" class="sms-input px-2.5 py-2 font-mono-num" />
+          <select name="settlement_cycle" class="sms-input px-2.5 py-2">
+            <option value="weekly">Weekly</option>
+            <option value="daily">Daily</option>
+            <option value="manual">Manual</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-accent w-full py-2.5 text-xs">Create Vendor (Requires Vendor T&amp;C Sign-Off) →</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

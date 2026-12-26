@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+instance/*.db
+instance/*.db-journal
+instance/*.db-wal
+instance/*.db-shm
+static/uploads/vendors/*
+!static/uploads/vendors/.gitkeep
+
+backups/
+*.db

@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}Smart Studio — SlotNow{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" id="sn-studio">
+  <!-- Studio Header + Fastest / Best Price / Nearest Comparison Summary (Mockup-aligned) -->
+  <div class="surface-panel p-6 sm:p-7 space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">SLOTNOW · SMART SLOT FINDER · STUDIO</span>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-950 mt-1">Find your perfect slot.</h1>
+        <p class="text-xs text-slate-500 mt-0.5">Compare real-time price, travel distance, and live waiting time from vendor-defined slot availability.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button type="button" id="sn-detect-gps" class="btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5">
+          <i data-lucide="locate-fixed" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span id="sn-gps-label">Detect Distance</span>
+        </button>
+        <a href="{{ url_for('services') }}" class="btn-accent px-4 py-2 text-xs">Open Map View →</a>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="p-4 rounded-2xl border border-violet-200/80 space-y-1" style="background:var(--sn-primary-soft,#F1EDFF);">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          <i data-lucide="zap" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span>Fastest</span>
+        </div>
+        <div id="sn-kpi-fastest" class="text-2xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">—</div>
+        <div id="sn-kpi-fastest-sub" class="text-[11px] text-slate-500 truncate">Evaluating live queues…</div>
+      </div>
+
+      <div class="p-4 rounded-2xl border border-violet-200/80 space-y-1" style="background:var(--sn-primary-soft,#F1EDFF);">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          <i data-lucide="wallet" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span>Best Price</span>
+        </div>
+        <div id="sn-kpi-price" class="text-2xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">—</div>
+        <div id="sn-kpi-price-sub" class="text-[11px] text-slate-500 truncate">Comparing active packages…</div>
+      </div>
+
+      <div class="p-4 rounded-2xl border border-violet-200/80 space-y-1" style="background:var(--sn-primary-soft,#F1EDFF);">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5" style="color:var(--sn-primary,#6C47FF);"></i>
+          <span>Nearest</span>
+        </div>
+        <div id="sn-kpi-nearest" class="text-2xl font-extrabold font-mono-num" style="color:var(--sn-primary,#6C47FF);">—</div>
+        <div id="sn-kpi-nearest-sub" class="text-[11px] text-slate-500 truncate">Distance to closest match</div>
+      </div>
+    </div>
+
+    <!-- Compact Comparison Bars (Top 3 Matched Providers) -->
+    <div id="sn-compare-bars" class="pt-3 border-t border-slate-200/80 space-y-3"></div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Filter Panel -->
+    <form id="sn-filter" class="lg:col-span-4 surface-panel p-6 space-y-3.5 text-xs">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg font-bold text-slate-950">Comparison Filters</h2>
+        <button type="reset" class="text-[11px] font-semibold text-slate-500 hover:underline">Reset</button>
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Service or Provider</label>
+        <input name="q" placeholder="Clinic, salon, AC care, tutor..." class="sms-input px-3 py-2 text-xs" />
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Category</label>
+        <select name="category" class="sms-input px-3 py-2 text-xs">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.slug }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">City</label>
+        <input name="city" list="sn-city-suggestions" placeholder="e.g. Bengaluru, Hyderabad, Meerut" class="sms-input px-3 py-2 text-xs" />
+        <datalist id="sn-city-suggestions">
+          {% for c in city_coords %}
+            <option value="{{ c.city }}">{{ c.state }}</option>
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Max Budget (₹)</label>
+          <input name="budget" type="number" min="0" placeholder="Any ₹" class="sms-input px-3 py-2 text-xs font-mono-num" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Max Wait (min)</label>
+          <input name="wait" type="number" min="0" placeholder="Any min" class="sms-input px-3 py-2 text-xs font-mono-num" />
+        </div>
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Rank By</label>
+        <select name="sort" class="sms-input px-3 py-2 text-xs">
+          <option value="recommended">Smart Recommendation Score</option>
+          <option value="wait">Fastest Slot / Shortest Wait</option>
+          <option value="price">Best Price (Lowest ₹)</option>
+          <option value="distance">Nearest Distance (km)</option>
+          <option value="rating">Highest Rating</option>
+        </select>
+      </div>
+      <input type="hidden" name="lat" value="" />
+      <input type="hidden" name="lng" value="" />
+      <button class="btn-accent w-full py-2.5 text-xs" type="submit">Compare Live Slots →</button>
+      <button type="button" id="sn-saved" class="btn-secondary w-full py-2 text-xs" aria-pressed="false">Show Saved Providers Only</button>
+    </form>
+
+    <!-- Results Grid -->
+    <div class="lg:col-span-8 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-display text-lg font-bold text-slate-950">Recommended Matches</h2>
+        <span id="sn-status" role="status" aria-live="polite" class="px-3 py-1 rounded-full text-xs font-bold font-mono-num bg-white border border-slate-200 text-slate-600">Loading...</span>
+      </div>
+      <div id="sn-results" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+</section>
+<script>
+  window.SN_FAV_IDS = {{ fav_ids | tojson if fav_ids is defined else '[]' }};
+</script>
+{% endblock %}

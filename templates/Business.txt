@@ -1,0 +1,379 @@
+SlotNow 5.0 — Business & Settlement Edition
+
+Act as a senior full-stack developer, UI/UX designer, database architect and application security engineer.
+
+Inspect the complete existing SlotNow 4.3 project before making any changes.
+
+Upgrade the existing application into SlotNow 5.0 by implementing a complete Shopkeeper Commission, Earnings and Settlement Management System.
+
+Target implementation quality: 9.5/10.
+
+1. Mandatory technology requirements
+
+Continue using the existing technology stack:
+
+* Python
+* Flask
+* SQLite
+* HTML5
+* CSS3
+* Tailwind CSS
+* JavaScript
+* Jinja2
+* Existing Leaflet and OpenStreetMap integrations
+
+Do not migrate to React, Next.js, Node.js or another frontend framework.
+
+Do not rebuild the existing application from scratch.
+
+2. Preserve existing functionality
+
+Do not remove or break:
+
+* Existing animated homepage.
+* Floating service photographs.
+* Original white-and-blue colour palette.
+* Nearby location detection.
+* Interactive provider maps.
+* Appointment booking.
+* Walk-in tokens.
+* Live queue tracking.
+* Waiting-time prediction.
+* SlotNow Intelligence.
+* Customer wallet.
+* User profiles.
+* Authentication.
+* Existing admin dashboard.
+
+Preserve the existing homepage design.
+
+3. Role-based access control
+
+Implement three independent roles:
+
+* CUSTOMER
+* SHOPKEEPER
+* ADMIN
+
+Customers can access service discovery, bookings, queue tracking and their personal wallet.
+
+Shopkeepers can access only their assigned business, appointments, earnings, commissions and settlements.
+
+Administrators can manage all businesses, commission rules, financial transactions and settlements.
+
+Enforce permissions on the backend, not just through hidden navigation elements.
+
+Customers must never receive internal commission rates, commission amounts, shopkeeper earnings or settlement metadata through customer-facing APIs, HTML templates or receipts. Customer-facing prices and applicable charges must remain accurate and transparent.
+
+4. SlotNow Business dashboard
+
+Create a premium shopkeeper workspace at:
+
+/shopkeeper/dashboard
+
+Include:
+
+* Today’s appointments.
+* Active queue.
+* Completed services.
+* Cancelled appointments.
+* Gross revenue.
+* Net earnings.
+* Pending settlements.
+* Customer activity.
+* Staff availability.
+* Service management.
+* Business operating hours.
+
+Allow shopkeepers to manage only their assigned providers.
+
+5. Commission management engine
+
+Allow administrators to configure commissions individually for each provider.
+
+Support:
+
+* Percentage-based commission.
+* Fixed commission.
+* Zero commission.
+* Daily settlement cycle.
+* Weekly settlement cycle.
+* Manual settlement cycle.
+
+Snapshot the commission type, value and agreed service price when a customer books an appointment or joins a queue.
+
+Future commission changes must not modify existing booking snapshots.
+
+Generate commission ledger entries only after a valid transition to COMPLETED.
+
+Cancelled and no-show appointments must not generate normal service commission.
+
+Use database transactions and unique constraints to prevent duplicate ledger entries during repeated or concurrent completion requests.
+
+Store monetary values as integer paise to prevent floating-point calculation errors.
+
+Validate commission rates and ensure commission cannot exceed the gross service amount.
+
+6. Payment modes
+
+Support two payment modes.
+
+Online Prepaid
+
+The platform collects the full service amount.
+
+Net shopkeeper payout = Gross amount − Platform commission.
+
+Record actual payment confirmation before treating funds as collected.
+
+Pay at Shop
+
+The customer pays the shopkeeper directly using cash or UPI.
+
+The shopkeeper owes the platform its commission.
+
+Track outstanding commission dues separately and allow those dues to be adjusted against future online settlement balances.
+
+Do not incorrectly classify pay-at-shop earnings as money held by the platform.
+
+Do not simulate successful real payments or bank transfers.
+
+7. Database implementation
+
+Inspect and extend the existing provider and appointment models.
+
+Add appropriate fields for:
+
+* Commission type.
+* Commission value.
+* Settlement cycle.
+* Commission snapshot.
+* Payment mode.
+* Payment status.
+* Completion timestamp.
+
+Create a CommissionLedger table containing:
+
+* Ledger ID.
+* Provider ID.
+* Unique booking or queue reference.
+* Token number.
+* Service name.
+* Payment mode.
+* Gross amount.
+* Commission snapshot.
+* Commission amount.
+* Net shopkeeper earnings.
+* Settlement status.
+* Payout batch ID.
+* Completion timestamp.
+* Creation timestamp.
+
+Create a PayoutBatch table containing:
+
+* Payout ID.
+* Provider ID.
+* Settlement period.
+* Number of completed bookings.
+* Total gross revenue.
+* Total commission.
+* Outstanding dues adjustment.
+* Net settlement amount.
+* UTR or payment reference.
+* Settlement status.
+* Settlement timestamp.
+
+Implement safe database migrations without deleting existing customer, provider or booking data.
+
+8. Shopkeeper earnings page
+
+Create:
+
+/shopkeeper/earnings
+
+Design a premium financial dashboard containing:
+
+* Gross Service Revenue.
+* Platform Commission.
+* Net Service Earnings.
+* Pending Online Payout.
+* Outstanding Commission Dues.
+* Total Settled Amount.
+* Next Scheduled Settlement.
+
+Add interactive charts for daily, weekly and monthly earnings.
+
+Include date range selection, payment-mode filters, settlement-status filters, pagination and CSV export.
+
+Create a transaction table displaying:
+
+* Date and time.
+* Booking ID.
+* Token number.
+* Service name.
+* Payment mode.
+* Gross amount.
+* Commission.
+* Net earnings.
+* Settlement status.
+
+Provide clear loading, empty and error states.
+
+9. Settlement centre
+
+Create:
+
+/shopkeeper/settlements
+
+Display:
+
+* Pending settlements.
+* Processing settlements.
+* Completed settlements.
+* Outstanding commission dues.
+* Settlement history.
+* Settlement period.
+* Bank transfer reference.
+* Downloadable statements.
+
+Prevent the same ledger entry from being included in multiple settlement batches.
+
+Only authorized administrators can confirm manual settlements.
+
+Require a valid payment reference when marking a manual transfer as settled.
+
+Maintain an audit trail of settlement changes.
+
+10. Admin financial dashboard
+
+Extend the existing admin dashboard with a dedicated Finance section.
+
+Include:
+
+* Total platform revenue.
+* Total gross service value.
+* Total commission earned.
+* Commission actually collected.
+* Outstanding commission dues.
+* Pending shopkeeper payouts.
+* Completed settlements.
+* Provider-wise revenue.
+* Monthly platform growth.
+* Commission configuration.
+
+Allow administrators to create, review and confirm settlement batches.
+
+Add provider-specific financial reports and CSV exports.
+
+11. Premium user interface
+
+Maintain the existing SlotNow visual identity.
+
+Use:
+
+* White and soft-blue backgrounds.
+* Original SlotNow blue gradients.
+* Dark navy typography.
+* Rounded 20px cards.
+* Glass-effect navigation.
+* Lucide-style icons.
+* Smooth micro-interactions.
+* Animated financial counters.
+* Responsive charts.
+* Skeleton loading animations.
+* Accessible status badges.
+* Mobile-friendly navigation.
+* Light and dark mode compatibility.
+
+The shopkeeper dashboard should resemble a professional financial management platform while remaining visually consistent with SlotNow.
+
+Do not overcrowd the interface.
+
+12. Security and reliability
+
+Implement:
+
+* Server-side role-based authorization.
+* Provider-level data isolation.
+* CSRF protection.
+* Input validation.
+* Secure password handling.
+* Parameterized database queries.
+* Duplicate transaction prevention.
+* Financial audit logging.
+* Secure CSV export.
+* Environment-based secret configuration.
+* Production-safe error handling.
+
+Never expose another provider’s financial records.
+
+Do not expose sensitive commission information to customers.
+
+Disable debug mode in production.
+
+13. Testing requirements
+
+Create and execute automated tests for:
+
+* Percentage commission calculation.
+* Fixed commission calculation.
+* Zero commission.
+* Commission snapshot preservation.
+* Duplicate booking completion.
+* Cancelled booking handling.
+* Online prepaid settlement.
+* Pay-at-shop commission dues.
+* Outstanding dues adjustment.
+* Duplicate payout prevention.
+* Unauthorized shopkeeper access.
+* Cross-provider data isolation.
+* Customer commission-data leakage.
+* CSV export authorization.
+* Existing appointment booking functionality.
+
+Test all existing routes after implementation.
+
+Perform responsive browser testing on desktop and mobile layouts.
+
+Do not claim tests passed unless they were actually executed successfully.
+
+14. Deployment readiness
+
+Include:
+
+* Updated requirements.txt.
+* Database migration instructions.
+* Production WSGI configuration.
+* Gunicorn configuration where supported.
+* Environment variable example file.
+* PythonAnywhere deployment instructions.
+* Render deployment configuration.
+* README.md.
+* CHANGELOG.md.
+* Automated test suite.
+
+Do not include production credentials, private customer information or insecure default administrator passwords in the distributable project.
+
+Clearly distinguish demonstration payment records from real payment integrations.
+
+15. Final deliverables
+
+Implement the actual working code across the existing project files.
+
+Do not provide only a development plan, static mockup or non-functional buttons.
+
+Complete the backend, database, APIs, frontend and automated tests.
+
+Preserve the original project before making changes.
+
+Provide a summary of all modified and newly created files, actual test results, remaining limitations and deployment instructions.
+
+Final product name:
+
+SlotNow 5.0 — Business & Settlement Edition
+
+Tagline:
+
+Your time. Your choice. Your business.
+
+Target quality: 9.5/10.

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Settlement Receipt {{ batch.receipt_number or batch.batch_ref }} — SlotNow{% endblock %}
+{% block content %}
+<section class="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+  <div class="surface-panel p-6 sm:p-8 space-y-6">
+    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-5">
+      <div>
+        <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="h-6 w-auto mb-2 block" />
+        <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">Official Settlement Statement</span>
+        <h1 class="font-display text-2xl font-bold text-slate-950 mt-1">{{ batch.provider_name }}</h1>
+        <p class="text-xs text-slate-500 mt-0.5">{{ batch.provider_address }}, {{ batch.provider_city }}, {{ batch.provider_state }}</p>
+      </div>
+      <div class="text-right font-mono-num text-xs space-y-1">
+        <div class="font-extrabold text-slate-950">{{ batch.receipt_number or ('RCPT-' ~ batch.batch_ref) }}</div>
+        <div class="text-slate-500">Batch: {{ batch.batch_ref }}</div>
+        {% if payout_request %}
+          <div class="text-slate-500">Request: {{ payout_request.request_ref }}</div>
+        {% endif %}
+        <span class="status-badge {% if batch.settlement_status == 'settled' %}status-low{% elif batch.settlement_status == 'failed' %}status-peak{% else %}status-normal{% endif %}">
+          {{ batch.settlement_status|title }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Transfer Channel & Verification Notice -->
+    <div class="p-4 rounded-2xl border {% if batch.settlement_channel == 'simulated' %}bg-amber-50/70 border-amber-200{% elif batch.settlement_channel == 'automated_gateway' and batch.external_gateway_verified %}bg-emerald-50 border-emerald-200{% else %}bg-slate-50 border-slate-200/80{% endif %} flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div>
+        <div class="font-bold text-slate-950">
+          {% if batch.settlement_channel == 'simulated' %}
+            Sandbox Simulated Settlement (No Real Bank Transfer Performed)
+          {% elif batch.settlement_channel == 'automated_gateway' and batch.external_gateway_verified %}
+            Automated Gateway Verified Transfer
+          {% else %}
+            Manually Confirmed External Bank Transfer
+          {% endif %}
+        </div>
+        <div class="text-slate-600 font-mono-num mt-0.5">
+          Ref / UTR: <strong>{{ batch.utr_reference or 'Awaiting Completion' }}</strong>
+          {% if batch.settled_at %} · Settled At: {{ batch.settled_at }}{% endif %}
+        </div>
+      </div>
+      {% if bank_account %}
+      <div class="text-right font-mono-num">
+        <div class="font-bold text-slate-900">{{ bank_account.bank_name }} · {{ bank_account.account_number_masked }}</div>
+        <div class="text-[11px] text-slate-500">IFSC: {{ bank_account.ifsc_code }} · {{ bank_account.verification_status|title }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Monetary Reconciliation Breakdown -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+        <div class="text-[10px] uppercase font-bold text-slate-400">Gross Revenue</div>
+        <div class="text-lg font-extrabold font-mono-num text-slate-950 mt-1">{{ batch.total_gross_paise|inr }}</div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+        <div class="text-[10px] uppercase font-bold text-slate-400">Platform Commission</div>
+        <div class="text-lg font-extrabold font-mono-num text-slate-950 mt-1">− {{ batch.total_commission_paise|inr }}</div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200/80">
+        <div class="text-[10px] uppercase font-bold text-amber-800">Cash Dues Adjusted</div>
+        <div class="text-lg font-extrabold font-mono-num text-amber-700 mt-1">− {{ batch.outstanding_dues_adjusted_paise|inr }}</div>
+      </div>
+      {% if batch.adjustment_paise %}
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+        <div class="text-[10px] uppercase font-bold text-slate-400">Admin Adjustment</div>
+        <div class="text-lg font-extrabold font-mono-num text-slate-950 mt-1">{{ batch.adjustment_paise|inr }}</div>
+      </div>
+      {% endif %}
+      <div class="p-3.5 rounded-2xl border border-violet-200" style="background:var(--sn-primary-soft,#F1EDFF);">
+        <div class="text-[10px] uppercase font-bold" style="color:var(--sn-primary,#6C47FF);">Final Payable Net</div>
+        <div class="text-lg font-extrabold font-mono-num mt-1" style="color:var(--sn-primary,#6C47FF);">{{ batch.net_settlement_paise|inr }}</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+      <div><span class="text-slate-400">Approved By Admin:</span> <strong class="text-slate-900">{{ batch.created_by_name or 'Administrator' }}</strong></div>
+      <div><span class="text-slate-400">Settled By Admin:</span> <strong class="text-slate-900">{{ batch.settled_by_name or 'Pending Transfer' }}</strong></div>
+      <div><span class="text-slate-400">Created At:</span> <span class="font-mono-num text-slate-700">{{ batch.created_at }}</span></div>
+      <div><span class="text-slate-400">Notes:</span> <span class="text-slate-700">{{ batch.notes or batch.exception_reason or 'Standard cycle payout' }}</span></div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr class="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+            <th class="py-2 px-2">Booking Ref</th>
+            <th class="py-2 px-2">Service</th>
+            <th class="py-2 px-2">Mode</th>
+            <th class="py-2 px-2">Gross</th>
+            <th class="py-2 px-2">Commission</th>
+            <th class="py-2 px-2">Net</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200/70">
+          {% for e in entries %}
+          <tr>
+            <td class="py-2 px-2 font-mono-num font-bold">{{ e.booking_ref }}</td>
+            <td class="py-2 px-2">{{ e.service_name }}</td>
+            <td class="py-2 px-2">{{ 'Online' if e.payment_mode == 'online_prepaid' else 'Cash Due Adj.' }}</td>
+            <td class="py-2 px-2 font-mono-num">{{ e.gross_amount_paise|inr }}</td>
+            <td class="py-2 px-2 font-mono-num">{{ e.commission_amount_paise|inr }}</td>
+            <td class="py-2 px-2 font-mono-num font-bold">{{ e.net_shopkeeper_earnings_paise|inr }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/80">
+      <a href="{{ '/admin/payouts' if current_user.role == 'admin' else url_for('shopkeeper_settlements', provider_id=batch.provider_id) }}" class="btn-secondary px-4 py-2 text-xs">← Back to Settlements</a>
+      <div class="flex items-center gap-2">
+        <a href="{{ url_for('download_settlement_statement_csv', batch_id=batch.id) }}" class="btn-secondary px-4 py-2 text-xs">Download CSV</a>
+        <button type="button" onclick="window.print()" class="btn-accent px-5 py-2 text-xs inline-flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span>Print / Save Receipt PDF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

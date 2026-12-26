@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — SlotNow{% endblock %}
+{% block content %}
+<section class="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
+  <div class="surface-panel p-8 sm:p-10 space-y-4">
+    <img src="{{ url_for('static', filename='images/brand/slotnow-logo.png') }}?v=3" alt="SlotNow" class="h-7 w-auto mx-auto block" />
+    <span class="inline-flex items-center px-3 py-1 rounded-full bg-rose-500/12 text-rose-600 text-xs font-mono-num font-bold">
+      HTTP {{ code }}
+    </span>
+    <h1 class="font-display text-3xl font-bold text-slate-950">{{ title }}</h1>
+    <p class="text-sm font-light text-slate-500">{{ message }}</p>
+    {% if code == 403 and current_user %}
+    <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
+      Currently signed in as <strong>{{ current_user.name }}</strong> (<span class="uppercase font-mono-num font-bold">{{ current_user.role }}</span>).
+      {% if request.path.startswith('/shopkeeper') %}
+        Sign in with a <strong>Shopkeeper</strong> account (e.g. <span class="font-mono-num">shopkeeper@smartservice.io</span>) to open Business Workspace.
+      {% elif request.path.startswith('/admin') %}
+        Sign in with an <strong>Administrator</strong> account to open the Admin Console.
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="pt-2 flex flex-wrap justify-center gap-3">
+      {% if code == 403 %}
+      <a href="{{ url_for('login', next=request.path) }}" class="btn-accent px-5 py-2.5 text-xs">Switch Account / Sign In</a>
+      {% endif %}
+      <a href="{{ url_for('index') }}" class="btn-secondary px-5 py-2.5 text-xs">Go to Home</a>
+      <a href="{{ url_for('services') }}" class="btn-secondary px-5 py-2.5 text-xs">Explore Providers</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
