@@ -108,7 +108,13 @@
           bounds.push([c.lat, c.lng]);
         });
         if (bounds.length === 1) map.setView(bounds[0], 14);
-        else map.fitBounds(bounds, { padding: [36, 36] });
+        else {
+          /* Frame only the fastest nearby turns so the map opens at street
+             level instead of zooming out to the whole country. */
+          var focus = bounds.slice(0, 6);
+          map.fitBounds(focus, { padding: [36, 36], maxZoom: 13 });
+          if (map.getZoom() < 11) map.setView(bounds[0], 12);
+        }
       } catch (e) {
         fallback();
       }

@@ -252,3 +252,16 @@ canvas{max-width:100%}
   main#main-content{max-width:100%!important}
   .surface-panel,.pm-card,.pm-passcard{box-shadow:none!important}
 }
+
+
+/* --- Live polish fixes (1 Jan 2027) --- */
+/* Fastest-turn time labels: give them room so they never clip at card edge */
+.pm-timeline{margin-left:68px}
+.pm-slotrow .pm-time{left:-68px;width:54px}
+@media (max-width:480px){
+  .pm-timeline{margin-left:62px}
+  .pm-slotrow .pm-time{left:-62px;width:50px}
+}
+/* Dark sidebar: keep the full SlotNow logo readable */
+.sn-sidebar .sn-brand-logo,
+aside .sn-brand-logo{filter:brightness(0) invert(1)}
