@@ -286,14 +286,15 @@ class SlotNowQrAndLogoFinalTests(unittest.TestCase):
 
         sw_res = self.client.get("/sw.js")
         self.assertEqual(sw_res.status_code, 200)
-        self.assertIn("slotnow-public-v3", sw_res.get_data(as_text=True))
+        self.assertIn("slotnow-public-v5", sw_res.get_data(as_text=True))
         sw_res.close()
 
         man_res = self.client.get("/static/manifest.json")
         self.assertEqual(man_res.status_code, 200)
         man_json = man_res.get_json()
         man_res.close()
-        self.assertEqual(man_json["theme_color"], "#6C47FF")
+        self.assertEqual(man_json["theme_color"], "#111014")
+        self.assertEqual(man_json["start_url"], "/home")
         self.assertTrue(any("icon-192.png?v=3" in ic["src"] for ic in man_json["icons"]))
 
         # Guest pages: Landing, Login, Register, Verify Pass

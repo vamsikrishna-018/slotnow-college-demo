@@ -3,29 +3,43 @@
 {% block content %}
 
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
-  <!-- Premium Design 4+5: Map + When home -->
+  <!-- Approved mobile design: Map + When home (42-screen prototype) -->
   {% set pm_sorted = featured_centers|sort(attribute='wait_metrics.estimated_wait_mins') %}
-  <div>
-    <div class="pm-hero" style="padding-bottom:52px">
-      <div class="pm-kicker">Near you · Live queues</div>
-      <h1 class="pm-serif" style="font-size:34px;margin:8px 0">When do you want<br><em>your turn?</em></h1>
-      <p class="pm-meta" style="max-width:430px">Pins show real starting price and estimated wait from live queue data. Pick a time window, then book the fastest turn near you.</p>
-      <form action="{{ url_for('services') }}" method="GET" class="pm-searchbar" style="margin-top:16px" role="search">
-        <label class="sr-only" for="pm-home-search">Search services or shops</label>
-        <input id="pm-home-search" type="search" name="q" placeholder="Search salon, clinic, repair…" autocomplete="off">
-        <button type="submit">Search</button>
-      </form>
-      <div class="pm-when" data-pm-chips data-filter-target=".pm-turn-card" role="group" aria-label="When do you want your turn">
-        <button type="button" class="pm-chip is-on" data-max-wait="999" aria-pressed="true">Now · ASAP</button>
-        <button type="button" class="pm-chip" data-max-wait="60" aria-pressed="false">In 1 hour</button>
-        <button type="button" class="pm-chip" data-max-wait="30" aria-pressed="false">Wait ≤ 30 min</button>
-        <a class="pm-chip" href="{{ url_for('booking') }}" style="text-decoration:none">Pick time</a>
-      </div>
+  {% set pm_first = pm_sorted[0] if pm_sorted else none %}
+  <div class="app-lochead">
+    <div>
+      <div class="loc">{{ pm_first.area if pm_first and pm_first.area else 'Near you' }}</div>
+      <div class="sub">{{ pm_first.city if pm_first and pm_first.city else 'Bengaluru' }} · within 3 km ▾</div>
     </div>
+    <div class="app-loc-actions">
+      <a class="app-avatar" href="{{ url_for('profile') }}" aria-label="Profile">{{ current_user.name[0] }}</a>
+      <a class="app-bell" href="/notifications" aria-label="Notifications"><i data-lucide="bell"></i>{% if unread_notifications_count %}<span class="dot"></span>{% endif %}</a>
+    </div>
+  </div>
+  <div id="app-install-hint" class="app-install-hint" role="note">
+    <button type="button" aria-label="Dismiss install hint">✕</button>
+    <b>Install SlotNow</b> on your iPhone: tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>. It opens full-screen like an app.
+  </div>
+  <form action="{{ url_for('services') }}" method="GET" class="app-search" role="search" style="margin-top:6px">
+    <label class="sr-only" for="pm-home-search">Search services or shops</label>
+    <input id="pm-home-search" type="search" name="q" placeholder="Haircut, clinic, grooming…" autocomplete="off">
+    <button type="submit">Filters</button>
+  </form>
+  <div class="app-asks">
+    <div class="kick">SlotNow asks</div>
+    <h1>When do you want <em>your turn?</em></h1>
+  </div>
+  <div class="app-whencards" data-app-whencards role="group" aria-label="When do you want your turn">
+    <button type="button" class="app-whencard is-on" data-max-wait="999" aria-pressed="true"><b>Now</b><span>fastest</span></button>
+    <button type="button" class="app-whencard" data-max-wait="60" aria-pressed="false"><b>In 1 hour</b><span>by wait ≤60m</span></button>
+    <a class="app-whencard" href="{{ url_for('services', sort='wait') }}"><b>Evening</b><span>5–8 PM</span></a>
+    <a class="app-whencard" href="{{ url_for('booking') }}"><b>Pick time</b><span>see all →</span></a>
+  </div>
+  <div>
     <div class="pm-mapwrap" style="margin-top:-34px">
       <div id="pm-map" class="pm-map" aria-label="Map of nearby providers with price and wait pins"></div>
       <script type="application/json" id="pm-map-data">[
-        {% for c in pm_sorted %}{"name": {{ c.name|tojson }}, "lat": {{ c.latitude if c.latitude is not none else 'null' }}, "lng": {{ c.longitude if c.longitude is not none else 'null' }}, "price": {{ ('%.0f'|format(c.min_price)) if c.min_price else 'null' }}, "wait": {{ c.wait_metrics.estimated_wait_mins if c.wait_metrics else 'null' }}, "rating": {{ c.rating if c.rating else 'null' }}, "url": {{ url_for('service_details', center_id=c.id)|tojson }}}{{ "," if not loop.last }}{% endfor %}
+        {% for c in pm_sorted %}{"name": {{ c.name|tojson }}, "lat": {{ c.latitude if c.latitude is not none else 'null' }}, "lng": {{ c.longitude if c.longitude is not none else 'null' }}, "price": {{ ('%.0f'|format(c.min_price)) if c.min_price else 'null' }}, "wait": {{ c.wait_metrics.estimated_wait_mins if c.wait_metrics else 'null' }}, "time": {{ (c.recommended_slots[0].time if c.recommended_slots else none)|tojson }}, "rating": {{ c.rating if c.rating else 'null' }}, "url": {{ url_for('service_details', center_id=c.id)|tojson }}}{{ "," if not loop.last }}{% endfor %}
       ]</script>
     </div>
     <div class="pm-sheet">
@@ -33,7 +47,7 @@
       <div class="pm-kicker">Fastest near you</div>
       <div class="flex items-baseline justify-between gap-3" style="margin:5px 0 12px">
         <div class="pm-serif" style="font-size:21px">Your next available turns</div>
-        <a href="{{ url_for('services', sort='wait') }}" style="color:var(--pm-gold-soft);font-size:12px;font-weight:900">All places →</a>
+        <a href="{{ url_for('services', sort='wait') }}" style="color:var(--pm-gold-soft);font-size:12px;font-weight:900">See timeline →</a>
       </div>
       {% if pm_sorted %}
       <div class="pm-timeline" style="margin-left:56px">
@@ -62,8 +76,10 @@
   </div>
 
 
+  </div>
+
   <!-- Customer Dashboard Header Card + Quick Search -->
-  <div class="surface-panel p-6 sm:p-8 space-y-5">
+  <div class="surface-panel app-desktop-extra p-6 sm:p-8 space-y-5">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
       <div class="space-y-2">
         <span class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--sn-primary,#6C47FF);">
@@ -124,7 +140,7 @@
   {% endif %}
 
   <!-- Quick Summary & Next Active Pass -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <div class="grid app-desktop-extra grid-cols-1 lg:grid-cols-12 gap-6 items-start">
     <div class="lg:col-span-7 surface-panel p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div>
@@ -307,7 +323,7 @@
   </div>
 
   <!-- Fastest Providers Right Now -->
-  <div class="space-y-4">
+  <div class="space-y-4 app-desktop-extra">
     <h2 class="font-display text-xl font-bold text-slate-950">Quick Book · Verified Providers</h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {% for c in featured_centers %}

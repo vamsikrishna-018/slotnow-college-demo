@@ -1,0 +1,71 @@
+/* SlotNow customer mobile app shell — matches approved 42-screen prototype.
+   Ivory #FAF7F1, charcoal #111014, violet #4B2E83, gold #C6A15B. */
+:root{--app-ivory:#FAF7F1;--app-ink:#111014;--app-violet:#4B2E83;--app-gold:#C6A15B;--app-sand:#ECE4D6;--app-muted:#6E6656}
+.app-lochead,.app-install-hint{display:none}
+@media (max-width:860px){
+  body[data-role="customer"],body[data-role="guest"]{background:#E9E1D2!important}
+  body[data-role="customer"] .sn-sidebar,body[data-role="customer"] .sn-topbar,
+  body[data-role="customer"] footer,body[data-role="guest"] footer{display:none!important}
+  body[data-role="customer"] .sn-workspace-layout,body[data-role="customer"] .sn-shell-main{display:block!important;margin:0!important;padding:0!important}
+  body[data-role="customer"] main#main-content,body[data-role="guest"] main#main-content{
+    max-width:430px!important;margin:0 auto!important;background:var(--app-ivory);
+    min-height:100dvh;box-shadow:0 0 0 1px rgba(17,16,20,.06),0 24px 60px rgba(17,16,20,.18);
+    padding-bottom:104px;overflow-x:hidden}
+  body[data-role="customer"] main#main-content section{max-width:430px!important;padding-left:18px!important;padding-right:18px!important}
+  .app-desktop-extra{display:none!important}
+  /* Location header */
+  .app-lochead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 2px 14px}
+  .app-lochead .loc{font-size:19px;font-weight:900;color:var(--app-ink);line-height:1.15}
+  .app-lochead .sub{font-size:12.5px;color:var(--app-muted);margin-top:2px}
+  .app-loc-actions{display:flex;gap:9px;align-items:center}
+  .app-avatar{width:46px;height:46px;border-radius:15px;background:var(--app-violet);color:#fff;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:20px;text-decoration:none}
+  .app-bell{width:46px;height:46px;border-radius:15px;background:#fff;border:1px solid var(--app-sand);
+    display:grid;place-items:center;color:var(--app-ink);text-decoration:none;position:relative}
+  .app-bell .dot{position:absolute;top:11px;right:12px;width:7px;height:7px;border-radius:50%;background:var(--app-gold)}
+  /* Search + Filters */
+  .app-search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--app-sand);
+    border-radius:22px;padding:7px 7px 7px 17px;box-shadow:0 10px 26px rgba(17,16,20,.07)}
+  .app-search input{border:0!important;box-shadow:none!important;min-height:44px!important;padding:0!important;flex:1;font-size:15px;background:transparent!important;min-width:0}
+  .app-search button{background:var(--app-ink);color:var(--app-gold);border:0;border-radius:16px;
+    padding:0 20px;min-height:48px;font-weight:900;font-size:14px;cursor:pointer}
+  /* When headline + cards */
+  .app-asks{margin:24px 2px 14px}
+  .app-asks .kick{font-size:11px;font-weight:900;letter-spacing:.22em;color:#9A7B3F;text-transform:uppercase}
+  .app-asks h1{font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:37px;line-height:1.12;color:var(--app-ink);margin:7px 0 0}
+  .app-asks h1 em{color:var(--app-violet)}
+  .app-whencards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 16px}
+  .app-whencard{background:#fff;border:1px solid var(--app-sand);border-radius:19px;padding:15px 6px 13px;
+    text-align:center;cursor:pointer;text-decoration:none;color:var(--app-ink);min-height:74px}
+  .app-whencard b{display:block;font-size:14.5px;line-height:1.2}
+  .app-whencard span{display:block;font-size:11px;color:var(--app-muted);margin-top:4px}
+  .app-whencard.is-on{background:var(--app-violet);border-color:var(--app-violet);color:#fff}
+  .app-whencard.is-on span{color:var(--app-gold)}
+  /* Map + sheet */
+  .pm-mapwrap{border-radius:26px!important}
+  .pm-map{height:330px!important}
+  .pm-pin{border-radius:16px!important;padding:7px 12px!important;font-size:12px!important;line-height:1.3;text-align:center}
+  .pm-pin small{display:block;font-size:10.5px;font-weight:800}
+  .pm-sheet{border-radius:28px!important;margin-top:-30px!important;padding:12px 16px 18px!important}
+  .pm-timeline{margin-left:62px!important}
+  .pm-slotrow .pm-time{left:-62px!important;width:50px!important}
+  /* Bottom nav: Home Turns Pass Bookings Profile */
+  .pm-bottomnav{left:50%!important;transform:translateX(-50%);width:min(402px,94vw);
+    justify-content:space-between;padding:8px!important;border-radius:28px!important;overflow:visible!important}
+  .pm-bottomnav a{flex:1;flex-direction:column;gap:3px!important;padding:8px 2px!important;
+    font-size:11px!important;min-height:52px!important;border-radius:20px!important;justify-content:center}
+  .pm-bottomnav a svg,.pm-bottomnav a i{width:20px;height:20px}
+  .pm-bottomnav a.is-active{background:var(--app-violet)!important;color:#fff!important}
+  /* Install hint */
+  .app-install-hint{display:none;margin:14px 0 4px;background:var(--app-ink);color:#F7F3EA;
+    border-radius:20px;padding:15px 16px;font-size:13px;line-height:1.55;position:relative}
+  .app-install-hint.show{display:block}
+  .app-install-hint b{color:var(--app-gold)}
+  .app-install-hint button{position:absolute;top:8px;right:10px;background:none;border:0;color:#B8B2A4;font-size:16px;cursor:pointer;padding:6px}
+  /* Cards/forms fit phone */
+  .surface-panel{border-radius:22px!important}
+  img{max-width:100%}
+}
+@media (min-width:861px){
+  .app-lochead{display:none!important}
+}

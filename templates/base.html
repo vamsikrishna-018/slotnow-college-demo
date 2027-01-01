@@ -2,7 +2,11 @@
 <html lang="en" class="scroll-smooth" style="color-scheme: light;">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SlotNow" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
   <title>{% block title %}SlotNow — Book appointments in seconds{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}?v=3" />
@@ -71,13 +75,14 @@
   <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&libraries=places&callback=slotnowOnGoogleMapsReady" async defer></script>
   {% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/next.css') }}?v=4">
-  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}?v=3">
-  <meta name="theme-color" content="#111014">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}?v=4">
+  <meta name="theme-color" content="#FAF7F1">
   <script src="{{ url_for('static', filename='vendor/jsQR.min.js') }}" defer></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/v3.css') }}?v=4">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/reference.css') }}?v=4">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/unified_theme.css') }}?v=4">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}?v=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}?v=2">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app-mobile.css') }}?v=1">
 </head>
 <body data-page="{{ request.endpoint }}" data-role="{{ current_user.role if current_user else 'guest' }}" class="pm-app min-h-screen flex flex-col">
 
@@ -182,15 +187,17 @@
       <a href="{{ url_for('shopkeeper_earnings') }}" class="{% if request.endpoint in ('shopkeeper_earnings','shopkeeper_settlements') %}is-active{% endif %}">Money</a>
       <a href="{{ url_for('shopkeeper_profile_page') }}" class="{% if request.endpoint == 'shopkeeper_profile_page' %}is-active{% endif %}">More</a>
     {% elif current_user %}
-      <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}is-active{% endif %}">Now</a>
-      <a href="{{ url_for('services') }}" class="{% if request.endpoint in ('services','service_details','booking') %}is-active{% endif %}">Explore</a>
-      <a href="{{ url_for('appointments') }}" class="{% if request.endpoint and request.endpoint.startswith('appointment') %}is-active{% endif %}">Pass</a>
-      <a href="{{ url_for('profile') }}" class="{% if request.endpoint == 'profile' %}is-active{% endif %}">Profile</a>
+      <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}is-active{% endif %}"><i data-lucide="home"></i><span>Home</span></a>
+      <a href="{{ url_for('services', sort='wait') }}" class="{% if request.endpoint in ('services','service_details','booking') %}is-active{% endif %}"><i data-lucide="clock"></i><span>Turns</span></a>
+      <a href="{{ url_for('appointments') }}#pass" class="{% if request.endpoint and 'pass' in request.endpoint %}is-active{% endif %}"><i data-lucide="ticket"></i><span>Pass</span></a>
+      <a href="{{ url_for('appointments') }}" class="{% if request.endpoint and request.endpoint.startswith('appointment') %}is-active{% endif %}"><i data-lucide="calendar-check"></i><span>Bookings</span></a>
+      <a href="{{ url_for('profile') }}" class="{% if request.endpoint == 'profile' %}is-active{% endif %}"><i data-lucide="user"></i><span>Profile</span></a>
     {% else %}
-      <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}is-active{% endif %}">Now</a>
-      <a href="{{ url_for('services') }}" class="{% if request.endpoint in ('services','service_details') %}is-active{% endif %}">Explore</a>
-      <a href="{{ url_for('login') }}" class="{% if request.endpoint == 'login' %}is-active{% endif %}">Sign in</a>
-      <a href="{{ url_for('vendor_onboard') }}" class="{% if request.endpoint == 'vendor_onboard' %}is-active{% endif %}">Partner</a>
+      <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}is-active{% endif %}"><i data-lucide="home"></i><span>Home</span></a>
+      <a href="{{ url_for('services', sort='wait') }}" class="{% if request.endpoint in ('services','service_details','booking') %}is-active{% endif %}"><i data-lucide="clock"></i><span>Turns</span></a>
+      <a href="{{ url_for('login') }}" class="{% if request.endpoint == 'login' %}is-active{% endif %}"><i data-lucide="ticket"></i><span>Pass</span></a>
+      <a href="{{ url_for('login') }}" class="{% if request.endpoint == 'register' %}is-active{% endif %}"><i data-lucide="calendar-check"></i><span>Bookings</span></a>
+      <a href="{{ url_for('login') }}" class="{% if request.endpoint == 'profile' %}is-active{% endif %}"><i data-lucide="user"></i><span>Profile</span></a>
     {% endif %}
   </nav>
 
@@ -341,13 +348,14 @@
       }
 
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/sw.js?v=4").catch(() => {});
+        navigator.serviceWorker.register("/sw.js?v=5").catch(() => {});
       }
     });
   </script>
   <script src="{{ url_for('static', filename='js/script.js') }}?v=4" defer></script>
   <script src="{{ url_for('static', filename='js/next.js') }}?v=4" defer></script>
   <script src="{{ url_for('static', filename='js/reference.js') }}?v=4" defer></script>
-  <script src="{{ url_for('static', filename='js/premium.js') }}?v=1" defer></script>
+  <script src="{{ url_for('static', filename='js/premium.js') }}?v=2" defer></script>
+  <script src="{{ url_for('static', filename='js/app-mobile.js') }}?v=1" defer></script>
 </body>
 </html>

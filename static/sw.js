@@ -1,4 +1,4 @@
-const CACHE = 'slotnow-public-v3-light4';
+const CACHE = 'slotnow-public-v5-app1';
 const ASSETS = [
   '/static/images/brand/slotnow-logo.png',
   '/static/images/brand/slotnow-symbol.png',
@@ -8,6 +8,9 @@ const ASSETS = [
   '/static/images/brand/icon-512.png',
   '/static/icon.svg',
   '/static/css/next.css',
+  '/static/css/premium.css',
+  '/static/css/app-mobile.css',
+  '/static/js/app-mobile.js',
   '/static/offline.html'
 ];
 self.addEventListener('install', e => {

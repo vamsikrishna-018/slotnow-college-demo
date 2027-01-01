@@ -63,7 +63,10 @@
     function pinHtml(c, sel) {
       var label = "";
       if (c.price) label += "₹" + c.price;
-      if (c.wait !== null && c.wait !== undefined) label += (label ? " · " : "") + "<span>" + c.wait + " min</span>";
+      var sub = "";
+      if (c.time) sub += c.time;
+      if (c.wait !== null && c.wait !== undefined) sub += (sub ? " · " : "") + c.wait + " min wait";
+      if (sub) label += "<small>" + sub + "</small>";
       if (!label && c.rating) label = "★ " + c.rating;
       return '<a class="pm-pin' + (sel ? " sel" : "") + '" href="' + c.url + '">' + label + "</a>";
     }
